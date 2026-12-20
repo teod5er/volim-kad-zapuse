@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<title>Volim kad zapuše</title>
+<meta name="claude:search" content="Animirani splash screen: mreža kobaltno plavih crtica na podlozi boje kamena. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Kobaltne crtice danju su na svijetlom kamenu, a noću na dubokom noćnom nebu; izmjenjuju se same prema Suncu nad Senjem. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light}
+html,body{height:100%;margin:0;background:#f3efe6;overflow:hidden;transition:background 2s}
+.night,.night body{background:#04060f}
+#msg{position:fixed;z-index:1;right:16px;bottom:16px;margin:0;padding:8px 12px;font:500 15px/1.4 Arial,sans-serif;color:#f2f7ff;background:#3034a8;border-radius:3px}
+#msg:empty{display:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
+.plain h1{position:static;width:auto;height:auto;clip-path:none;padding:12vh 8vw;color:#3034a8;font:900 15vw/1 "Archivo Black",Arial,sans-serif}
+.plain canvas{display:none}
+</style>
+</head>
+<body>
+<h1>VOLIM KAD ZAPUŠE</h1>
+<canvas id="c" aria-hidden="true"></canvas>
+<p id="msg" role="status"></p>
+
+<!-- Crta mrežu: svaka crtica stoji na svom mjestu, a kut i debljina stižu iz simulacije -->
+<script id="fs" type="x-shader">
+precision highp float;
+uniform vec2 R, M, O;   // platno u px, broj crtica, pomak mreže
+uniform float P;        // razmak crtica u px
+uniform float D;        // 0 dan, 1 noć
+uniform sampler2D F;
+void main(){
+  vec2 q = (vec2(gl_FragCoord.x, R.y-gl_FragCoord.y)-O)/P, f = (fract(q)-.5)*P;
+  vec4 v = texture2D(F,(floor(q)+.5)/M);
+  float a = (v.r*65280.+v.g*255.)/65536.*3.14159265, c = cos(a), s = sin(a);
+  vec2 d = abs(vec2(c*f.x+s*f.y, c*f.y-s*f.x)) - .5*vec2(mix(.87,1.,v.a)*P, max(v.b*P,1.1));
+  float ink = clamp(.5-d.x,0.,1.)*clamp(.5-d.y,0.,1.);
+  // crtice su uvijek iste kobaltne; danju na svijetlom kamenu, noću na dubokom noćnom nebu
+  gl_FragColor = vec4(mix(mix(vec3(.953,.937,.902),vec3(.016,.024,.059),D), vec3(.188,.204,.66), ink),1.);
+}
+</script>
+
+<script>
+{
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl', {antialias:false, alpha:false});
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let AB, FB, showAt, IN, OUT;   // FB: [kad, smjer, usporavanje] udara koji okrene slova E              // sekunde: dolazak i odlazak natpisa
+
+// Raspored udara: [početak, snaga, sredina, širina, stišavanje, usporavanje fronte, smjer]
+// Uvod: prvi udar donese slova, drugi je lakši, treći najjači i otkine ih.
+const INTRO = [[.35,1.15,.5,1.2,1.5,.45,2.75],[2.9,.7,.45,.55,1.9,.6,2.3],[4.5,.42,.55,.8,1.5,.6,3],[6.2,1.6,.5,1.3,1.2,.45,2.8],[7.5,.7,.7,.5,2,.5,3.3]];
+let list, next, queue, seed = 1, last, cycle, track = null;   // track = udari pročitani iz mp3-a
+const rnd = () => { seed = (seed*16807)%2147483647; return seed/2147483647; };
+const R = (a,b) => a+rnd()*(b-a);
+const shape = (t,p) => [t, p, p>1 ? R(.3,.7) : R(.12,.88), p>1 ? R(.8,1.4) : p<.5 ? R(.45,.9) : R(.28,.6), R(1.2,2.3)-.3*Math.min(p,1.6), R(.3,.9), R(2.1,3.4)];
+
+// jedna serija: jak, pa lakši, pa najjači; između dolaze i sasvim tihi zapusi koji polje samo pomiluju
+function series(){
+  const strong = () => R(1,1.2), light = () => R(.5,.78), max = () => R(1.4,1.7), quiet = () => R(.32,.49), r = rnd();
+  const p = r<.36 ? [strong(),light(),max()] : r<.46 ? [strong(),light(),quiet(),max()]
+          : r<.55 ? [quiet(),light(),max()] : r<.64 ? [max(),light()]
+          : r<.8 ? [quiet(),quiet(),light()] : [quiet(),quiet(),quiet()];
+  if(p[p.length-1] > .5 && rnd() < .75) p.push(quiet());
+  const c = rnd(), calm = c<.38 ? R(1.2,2.2) : c<.74 ? R(3.6,5.6) : R(7,11);      // mir nakon serije: kratak, srednji ili dug
+  return p.map((v,i) => [v, i===p.length-1 ? 2+calm : v>1 ? R(2.2,3.6) : v<.5 ? R(1.5,3.2) : R(1.5,2.6)]);
+}
+function reset(){
+  last = 0; cycle = 0; queue = []; RING = null;
+  if(track){ list = track.hits.slice(); IN = track.in; OUT = track.out; AB = track.ab; FB = [(IN+OUT)/2, AB[0], .45]; }
+  else { list = INTRO.slice(); next = 11.5; IN = .35; OUT = 6.2; AB = [INTRO[0][6],INTRO[3][6]]; FB = [INTRO[1][0]+.15, INTRO[1][6], INTRO[1][5]]; showAt = OUT+R(12,18); seed = 1+Math.floor(Math.random()*2e9); }
+}
+// Klik: udar se širi u krug od mjesta klika, razbaca crtice i za sobom iznova složi natpis.
+// Lakši udar zatim okrene E u glagoljično, a najjači ga otpuše, kao i inače.
+let RING = null; const RS = 1.3;
+const MOUSE = {x:-9, y:-9, vx:0, vy:0, v:0};   // kursor u jedinicama polja i njegova brzina   // RING: [kad, x, y] u jedinicama polja; RS brzina kruga
+function burst(T, x, y){
+  RING = [T, x, y]; IN = T;
+  if(track){
+    const z = list.filter(g => g[0] >= T+3.5 && g[0] <= T+8).sort((a,b) => b[1]-a[1])[0];
+    if(z){ z[2] = .5; z[3] = 1.3; z[5] = .45; z[1] = Math.max(z[1],1.1); }
+    OUT = z ? z[0] : T+5.5; AB = [0, z ? z[6] : 2.75]; FB = [T+2.8, AB[1], .45];
+  } else {
+    list = list.filter(g => g[0] <= T); queue = [];        // najavljeni udari otpadaju
+    const b = shape(T+R(2.6,3.2),.7), z = shape(T+R(5.4,6.6),1.6);
+    z[2] = .5; z[3] = 1.3; z[5] = .45; list.push(b, z);
+    OUT = z[0]; AB = [0, z[6]]; FB = [b[0]+.15, b[6], b[5]];
+    next = OUT+R(4,8); showAt = OUT+R(14,24);
+  }
+}
+function active(t){
+  if(t < last) reset();
+  last = t;
+  if(track){
+    while((cycle+1)*track.dur < t+1){ cycle++; list.push(...track.hits.map(g => [g[0]+cycle*track.dur, ...g.slice(1,7), g[7]+cycle*track.dur])); }
+    // uz snimku se natpis vraća na jakim udarima, najranije 9 s nakon što ga je vjetar otpuhao
+    if(t > OUT+9){
+      const a = list.find(g => g[0] > t+.1 && g[1] >= .95);
+      if(a){
+        const z = list.filter(g => g[0] >= a[0]+3.5 && g[0] <= a[0]+8).sort((x,y) => y[1]-x[1])[0];
+        for(const g of [a,z]) if(g){ g[2] = .5; g[3] = 1.3; g[5] = .45; g[1] = Math.max(g[1],1.1); }
+        IN = a[0]; OUT = z ? z[0] : a[0]+5; AB = [a[6], z ? z[6] : 2.75]; FB = [(IN+OUT)/2, AB[0], .45];
+      }
+    }
+  } else while(next < t+.5){
+    if(next > showAt && !queue.length){
+      // tu i tamo: jedan udar složi natpis, lakši ga protrese, najjači ga otkine
+      const a = shape(next,1.15), b = shape(next+R(2.6,3.2),.7), z = shape(next+R(5.4,6.6),1.6);
+      for(const g of [a,z]){ g[2] = .5; g[3] = 1.3; g[5] = .45; }
+      list.push(a, b, z); IN = a[0]; OUT = z[0]; AB = [a[6],z[6]]; FB = [b[0]+.15, b[6], b[5]];
+      next = OUT+R(4,8); showAt = OUT+R(14,24); continue;
+    }
+    if(!queue.length) queue = series();
+    const [p, gap] = queue.shift();
+    list.push(shape(next, p)); next += gap;
+  }
+  while(list.length > 8 && list[7][0] < t) list.shift();
+  return list.filter(g => g[0] <= t).slice(-7);
+}
+// Zajednički signal za zvuk i sliku: koliko jako udar g puše u trenutku e (mjereno na izvoru).
+// Uz snimku je to njezina stvarna glasnoća, a bez nje nalet s nepravilnim bilima.
+function pulse(g, e){
+  const a = e-g[0]; if(a <= 0) return 0;
+  if(track){
+    const x = (e%track.dur)/track.step, i = Math.floor(x), v = track.env, n = v.length;
+    const p = v[Math.min(i,n-1)]+(v[Math.min(i+1,n-1)]-v[Math.min(i,n-1)])*(x-i);
+    return 1.5*Math.pow(p,1.25)*rise(a/.1)*(1-rise((e-g[7])/.1));
+  }
+  const z = (g[0]*7.31%1)*40;
+  // udar dođe, drži se, pa popusti; trajanje je svaki put drukčije
+  const hold = .35+.9*n2(z,11)*Math.min(1.2,g[1]), w = a*2.9+1.6*n2(a*.8+z,21);
+  const beat = .42+1.1*rise(n2(w+z,3)*1.4-.2)+.25*(n2(a*7.3+z,8)-.5);
+  return g[1]*rise(a/(g[1]<.5 ? .5 : .12))*(.5+.5*Math.exp(-2.6*a))*Math.exp(-g[4]*.58*Math.max(0,a-hold))*(1+(beat-1)*rise(a/.4));
+}
+const level = (on, t) => { let l = .06*n2(t*1.7,5); for(const g of on) l += pulse(g,t);
+  if(RING && t > RING[0]){ const a = t-RING[0]; l += 1.1*rise(a/.25)*Math.exp(-a*.8); }
+  return Math.min(1.5,l); };
+
+// ---- zvuk
+let ac, synth, src, buf, t0ac = 0, sound = true;
+// Bura od širokog šuma, s težištem u dubini. Snagu svakog sloja dodatno ljulja nasumična turbulencija
+// koja se nikad ne ponavlja u ritmu. Jači udar otvara boju (zrak postaje svjetliji), a sve zajedno
+// zvuči u prostoru: kratka, tamna jeka daje dubinu, a slojevi polako lutaju između lijevog i desnog uha.
+function makeSynth(c = ac, rate = c.sampleRate){
+  const loop = (b, n, x, r) => { const src = c.createBufferSource(); src.buffer = b; src.loop = true; src.loopEnd = (n-x)/r; src.start(); return src; };
+  const noise = (sec, brown) => {
+    const n = Math.round(rate*sec), x = Math.round(rate*.5), b = c.createBuffer(2, n, rate);
+    for(let ch=0;ch<2;ch++){
+      const d = b.getChannelData(ch); let p = 0, q = 0, r = 0, u = 0, e = 0;
+      for(let i=0;i<n;i++){ const w = Math.random()*2-1;
+        p = .99765*p+w*.0990460; q = .963*q+w*.2965164; r = .57*r+w*1.0526913;
+        let v = p+q+r+w*.1848; if(brown){ u = .9975*u+v*.05; v = u; } d[i] = v; e += v*v; }
+      e = .15/Math.sqrt(e/n); for(let i=0;i<n;i++) d[i] *= e;            // svi izvori iste jačine
+      for(let i=0;i<x;i++){ const k = i/x; d[i] = d[i]*Math.sqrt(k)+d[n-x+i]*Math.sqrt(1-k); }
+    }
+    return loop(b, n, x, rate);
+  };
+  // spori nasumični signal: hz kaže koliko brzo zrak vrluda
+  const drift = (sec, hz) => {
+    const r = 8000, n = r*sec, x = r, b = c.createBuffer(1, n, r), d = b.getChannelData(0), k = 1-Math.exp(-6.283*hz/r);
+    let u = 0, v = 0, e = 0; for(let i=0;i<n;i++){ u += k*(Math.random()*2-1-u); v += k*(u-v); d[i] = v; e += v*v; }
+    e = 1/Math.sqrt(e/n); for(let i=0;i<n;i++) d[i] = Math.max(-2,Math.min(2,d[i]*e));
+    for(let i=0;i<x;i++){ const q = i/x; d[i] = d[i]*q+d[n-x+i]*(1-q); }
+    return loop(b, n, x, r);
+  };
+  // jeka: šum koji trne i s vremenom tamni, kao zvuk odbijen od kamena i mora
+  const room = () => {
+    const n = Math.round(rate*3.2), b = c.createBuffer(2, n, rate);
+    for(let ch=0;ch<2;ch++){ const d = b.getChannelData(ch); let lp = 0;
+      for(let i=0;i<n;i++){ const t = i/rate; lp += (.85*Math.exp(-t*1.8)+.03)*(Math.random()*2-1-lp); d[i] = lp*Math.exp(-t*1.7)*Math.min(1,t/.015); } }
+    return b;
+  };
+  const A = noise(11), B = noise(17), C = noise(13, true);     // različite duljine da se petlja ne čuje
+  const out = c.createGain(), tone = c.createBiquadFilter(), cut = c.createBiquadFilter(), verb = c.createConvolver(), wet = c.createGain(), comp = c.createDynamicsCompressor(), master = c.createGain();
+  tone.type = 'lowpass'; tone.frequency.value = 700; tone.Q.value = .35;
+  cut.type = 'highpass'; cut.frequency.value = 38; cut.Q.value = .5;
+  verb.buffer = room(); wet.gain.value = .5; master.gain.value = 0;
+  comp.threshold.value = -26; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = .08; comp.release.value = .8;
+  out.connect(tone).connect(cut); cut.connect(comp); cut.connect(verb).connect(wet).connect(comp); comp.connect(master).connect(c.destination);
+  const layer = (src, type, f, q, shake, hz, sec, wander, pan) => {
+    const x = c.createBiquadFilter(), m = c.createGain(), g = c.createGain(), a = c.createGain();
+    x.type = type; x.frequency.value = f; x.Q.value = q; g.gain.value = 0;
+    a.gain.value = shake; drift(sec,hz).connect(a).connect(m.gain);                 // turbulencija
+    if(wander){ const w = c.createGain(); w.gain.value = wander; drift(sec+4,.25).connect(w).connect(x.detune); }
+    let end = src.connect(x).connect(m).connect(g);
+    if(pan && c.createStereoPanner){ const s = c.createStereoPanner(), k = c.createGain(); k.gain.value = pan; drift(sec+7,.07).connect(k).connect(s.pan); end = end.connect(s); }
+    end.connect(out); return g.gain; };
+  synth = {l:0, t:0, out:master.gain, tone:tone.frequency,
+    rumble:layer(C,'lowpass',80,.6,.35,1.2,19,0,0), deep:layer(B,'lowpass',130,.5,.4,3,23,0,.15),
+    low:layer(A,'bandpass',230,.45,.3,2.2,21,250,.3), body:layer(B,'bandpass',460,.6,.26,1.6,17,350,.4),
+    air:layer(A,'bandpass',1050,.45,.24,2.6,16,300,.5), hiss:layer(B,'highpass',2400,.4,.3,4,13,0,.6),
+    howl:layer(A,'bandpass',540,9,.5,1.1,15,450,.55)};                                // tiho zavijanje oko kuća
+}
+function play(l, t, n = ac && ac.currentTime){
+  if(!synth) return;
+  // zrak ima masu: nalet naraste polako i mekano, a stišava se još sporije
+  const dt = Math.max(0, Math.min(.1, n-synth.t)); synth.t = n;
+  synth.l += (Math.min(1.2,l)-synth.l)*(1-Math.exp(-dt/(l>synth.l ? .35 : 1.1)));
+  // jačina se zasićuje: jaki udari su punije, ali ne puno glasniji od srednjih, pa ništa ne trgne uho
+  const v = 1-Math.exp(-1.5*synth.l), set = (p,x,k=.12) => p.setTargetAtTime(x,n,k), slow = i => .82+.36*n2(t*.6+i*9, i*5);
+  set(synth.out, sound && !track ? .55 : 0, .3);
+  set(synth.tone, 420+1500*Math.pow(v,1.3), .25);          // boja ostaje topla i u najjačem udaru
+  set(synth.rumble, (.15+.4*v)*slow(5));
+  set(synth.deep, (.3+.9*v)*slow(0));
+  set(synth.low,  (.28+.8*v)*slow(1));
+  set(synth.body, (.1+.45*v)*slow(2));
+  set(synth.air,  (.015+.16*v*v)*slow(3));
+  set(synth.hiss, (.002+.018*v*v)*slow(4));
+  set(synth.howl, .5*Math.pow(Math.max(0,v-.45),2)*slow(6), .4);   // zavijanje tek kao dašak
+}
+function audio(){
+  if(!ac){ ac = new (window.AudioContext||window.webkitAudioContext)(); makeSynth(); }
+  return ac.resume();
+}
+function playTrack(){
+  if(src) src.stop();
+  src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+  src.out = ac.createGain(); src.out.gain.value = sound ? 1 : 0;
+  src.connect(src.out).connect(ac.destination); t0ac = ac.currentTime+.05; src.start(t0ac);
+}
+
+// Iz snimke čita gdje vjetar udari, koliko jako i koliko se dugo stišava.
+function analyse(b){
+  const step = .02, w = Math.round(b.sampleRate*step), N = Math.floor(b.length/w), raw = new Float32Array(N);
+  const ch = Array.from({length:b.numberOfChannels}, (_,i) => b.getChannelData(i));
+  for(let i=0;i<N;i++){ let e = 0; for(const d of ch) for(let j=i*w;j<(i+1)*w;j+=2) e += d[j]*d[j]; raw[i] = Math.sqrt(e/(w/2*ch.length)); }
+  const smooth = (x,r) => { const o = new Float32Array(N); let z = 0; for(let i=-r;i<N;i++){ z += x[Math.min(N-1,i+r)]||0; if(i-r-1>=0) z -= x[i-r-1]; if(i>=0) o[i] = z/(2*r+1); } return o; };
+  const e = smooth(raw,4), so = Float32Array.from(e).sort(), lo = so[Math.floor(N*.1)], hi = Math.max(so[Math.floor(N*.985)], lo+1e-5);
+  const env = e.map(v => Math.max(0,Math.min(1.25,(v-lo)/(hi-lo))));
+  const hits = []; seed = 4711;
+  let i = 0;
+  while(i < N){
+    // dno -> vrh: udar je porast od barem .16
+    let d = i; while(i+1<N && env[i+1]-env[d] < .16){ i++; if(env[i]<env[d]) d = i; }
+    if(i+1>=N) break;
+    let top = i+1, j = i+1;
+    while(j<N && env[j] > env[top]-.12 && j-top < 50){ if(env[j]>env[top]) top = j; j++; }
+    let on = top; while(on>d && env[on] > env[d]+(env[top]-env[d])*.25) on--;
+    let h = top; while(h<N && env[h] > env[top]*.5 && h-top < 150) h++;
+    const p = .35+1.2*env[top], t = on*step, pr = hits[hits.length-1];
+    const g = shape(t,p); g[4] = Math.max(.7,Math.min(3.2,.69/((h-top)*step+.08)));
+    if(pr && t-pr[0] < .36){ if(p > pr[1]){ g[0] = pr[0]; hits[hits.length-1] = g; } } else hits.push(g);
+    i = Math.max(j, top+1);
+  }
+  const dur = b.duration, best = (a,z) => hits.filter(g => g[0]>=a && g[0]<=z).sort((x,y) => y[1]-x[1])[0];
+  const force = (t,p) => { const g = [t,p,.5,1.3,1.5,.45,2.75]; hits.push(g); return g; };
+  const a = best(.2,2.5) || force(.35,1.1), o = best(a[0]+3.5,a[0]+8.5) || force(a[0]+5,1.5);
+  for(const g of [a,o]){ g[1] = Math.max(g[1],1.1); g[2] = .5; g[3] = 1.3; g[5] = .45; }
+  hits.sort((x,y) => x[0]-y[0]);
+  hits.forEach((g,i) => { g[3] = Math.max(g[3],.75); g[7] = i+1<hits.length ? hits[i+1][0] : dur+hits[0][0]; });
+  return {hits, env, step, dur, in:a[0], out:o[0], ab:[a[6],o[6]]};
+}
+
+// ---- slova: svaki znak je jedna crtica i smjer u koji se mora okrenuti
+const ABC = {
+V:['(   )','(   )','(   )',' ( ) ',' ( ) ',' ( ) ',' \\ / '],
+O:['/---\\','|   |','|   |','|   |','|   |','|   |','\\---/'],
+L:['|    ','|    ','|    ','|    ','|    ','|    ','|----'],
+I:[' | ',' | ',' | ',' | ',' | ',' | ',' | '],
+M:['|   |','|\\ /|','| | |','| | |','|   |','|   |','|   |'],
+K:['|   /','|  / ','| /  ','|-   ','| \\  ','|  \\ ','|   \\'],
+A:[' /-\\ ','/   \\','|   |','|---|','|   |','|   |','|   |'],
+D:['|--\\ ','|   \\','|   |','|   |','|   |','|   /','|--/ '],
+Z:['-----','    /','   / ','  /  ',' /   ','/    ','-----'],
+P:['|---\\','|   |','|   |','|---/','|    ','|    ','|    '],
+U:['|   |','|   |','|   |','|   |','|   |','|   |','\\---/'],
+'Š':['/----','|    ','|    ','\\---\\','    |','    |','----/'],
+E:['|----','|    ','|    ','|--- ','|    ','|    ','|----'],
+'Ⰵ':['/---\\','|   |','    |',' ---|','    |','|   |','\\---/'],
+' ':['  ','  ','  ','  ','  ','  ','  ']};
+const TURN = {'|':Math.PI/2, '-':0, '/':-Math.PI/4, '\\':Math.PI/4, '(':1.28, ')':-1.28}, GAP = 1, LINE = 11;
+function typeset(lines, glag){
+  const pts = [], wide = l => [...l].reduce((x,ch) => x+ABC[ch][0].length+GAP, -GAP), w = Math.max(...lines.map(wide));
+  lines.forEach((l, n) => { let x = Math.round((w-wide(l))/2);    // svaki redak na sredinu
+    for(const c of l){
+      const ch = glag && c==='E' ? 'Ⰵ' : c, g = ABC[ch], put = (r, y) => { for(let i=0;i<r.length;i++) if(r[i] !== ' ') pts.push([x+i, n*LINE+y, TURN[r[i]]]); };
+      g.forEach(put);
+      if(ch==='Š') put(' \\ / ', -2);
+      x += g[0].length+GAP;
+    }
+  });
+  return {pts, w, h:(lines.length-1)*LINE+7};
+}
+
+// ---- šum iz tablice
+const tab = new Float32Array(65536); { let z = 9301; for(let i=0;i<65536;i++){ z = (z*16807)%2147483647; tab[i] = z/2147483647; } }
+function n2(x, y){
+  const i = Math.floor(x), j = Math.floor(y); let f = x-i, g = y-j; f = f*f*(3-2*f); g = g*g*(3-2*g);
+  const h = (a,b) => tab[((a&255)<<8)|(b&255)];
+  const p = h(i,j), q = h(i,j+1);
+  return (p+(h(i+1,j)-p)*f)*(1-g) + (q+(h(i+1,j+1)-q)*f)*g;
+}
+
+// ---- simulacija: svaka crtica je vjetrokaz s inercijom
+let GRID = [0,0,1,1], cols, rows, N, ang, vel, thk, vth, goal, bond, ink, goal2, ink2, jit, unit, data, BX, BY, simT = 0, WX = 0, WY = 0;
+const rise = v => { v = Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
+const tone = v => .45*Math.max(0,Math.min(1,v))+.55*rise(v);   // osjetljivije na blag vjetar
+const sweep = (s, k) => s/6*(1+k*s);
+const along = (x, y, c, n) => x*c+y*n-Math.min(0,c*BX)-Math.min(0,n*BY);
+const DT = .015, LEN = 120, UP = Math.PI/2, STAND = 75;   // mirna crtica stoji uspravno i opruga je vuče natrag   // zadnjih 1,8 s signala, po jedna vrpca za svaki udar
+function waves(T, on){ for(const g of on){ const w = g.wave || (g.wave = new Float32Array(LEN)); for(let j=0;j<LEN;j++) w[j] = pulse(g, T-j*DT); } }
+function wind(x, y, T, on){
+  // mirno polje: spori, široki vrtlozi
+  const a = 8.4*n2(x*1.25+T*.045, y*1.25-T*.06)+1.6*n2(x*3.1-T*.09, y*3.1+40);
+  WX = .3*Math.cos(a); WY = .3*Math.sin(a);
+  if(MOUSE.v > .03){
+    // kursor povuče zrak za sobom: crtice oko njega se okrenu u smjeru kretanja
+    const dx = x-MOUSE.x, dy = y-MOUSE.y, q = (dx*dx+dy*dy)/.03;
+    if(q < 9){ const k = Math.min(1.6, MOUSE.v*.8)*Math.exp(-q); WX += k*MOUSE.vx/MOUSE.v; WY += k*MOUSE.vy/MOUSE.v; }
+  }
+  if(RING){
+    // prsten od klika: oštro čelo, a iza njega zrak još neko vrijeme struji prema van
+    const a = T-RING[0];
+    if(a > 0 && a < 4){
+      const dx = x-RING[1], dy = y-RING[2], d = Math.hypot(dx,dy)+1e-6, e = (d-a*RS)/.24;
+      const k = 3*Math.exp(-e*e-a*.25)+1.3*Math.exp(-a*.7-d*.4)*rise((a*RS-d)/.3);
+      const t = Math.atan2(dy,dx)+(n2(d*4-a*3, Math.atan2(dy,dx)*3+7)-.5)*3*Math.min(1,a*1.5);   // iza čela se zrak vrtloži
+      WX += k*Math.cos(t); WY += k*Math.sin(t);
+    }
+  }
+  for(const g of on){
+    const c = Math.cos(g[6]), n = Math.sin(g[6]), z = (g[0]*7.31%1)*40;
+    const s = along(x,y,c,n), l = (x-BX/2)*-n+(y-BY/2)*c;
+    const t = T-g[0]-sweep(s,g[5])-.26*n2(l*2.2+z,z);
+    if(t<=0 || (t>5 && !track)) continue;
+    const e = (l-(g[2]-.5)*1.1)/g[3];
+    const q = (T-g[0]-t)/DT, j = Math.min(LEN-2, Math.floor(q)), w = g.wave;
+    let k = Math.exp(-e*e*1.4)*(w[j]+(w[j+1]-w[j])*Math.min(1,q-j));
+    if(k < .01) continue;
+    k *= .4+1.2*n2(s*1.3-T*3, l*4.2+z);
+    // čelo udara je ravno, a iza njega se otkidaju vrtlozi
+    const d = g[6]+(n2(s*2.3-t*1.5+z, l*2.3+z)-.5)*Math.min(1,t*.9)*6+(n2(s*4.5-T*7, l*4+z)-.5)*Math.min(1,k)*1.5;
+    WX += 1.5*k*Math.cos(d); WY += 1.5*k*Math.sin(d);
+  }
+}
+function settle(){ for(let i=0;i<N;i++){ wind((i%cols+.5)*unit, (Math.floor(i/cols)+.5)*unit, 0, []); ang[i] = Math.atan2(WY,WX); vel[i] = 0; thk[i] = .07; vth[i] = 0; bond[i] = 0; ang[i] = UP; } simT = 0; }
+function step(T, dt){
+  const on = active(T); waves(T, on);
+  { const f = Math.exp(-dt*5); MOUSE.vx *= f; MOUSE.vy *= f; MOUSE.v *= f; }
+  const sub = Math.max(1, Math.ceil(dt*100)), h = dt/sub;
+  const first = AB, fc = Math.cos(FB[1]), fs = Math.sin(FB[1]);
+  const ca = Math.cos(first[0]), sa = Math.sin(first[0]), cb = Math.cos(first[1]), sb = Math.sin(first[1]);
+  for(let i=0;i<N;i++){
+    const x = (i%cols+.5)*unit, y = (Math.floor(i/cols)+.5)*unit, r = jit[i];
+    // kad čelo lakšeg udara prođe, slova E se okrenu u glagoljično E
+    const flip = T-FB[0]-sweep(along(x,y,fc,fs),FB[2])-.1*r > 0, G = flip ? goal2[i] : goal[i];
+    wind(x, y, T, on);
+    const m = Math.hypot(WX,WY), to = Math.atan2(WY,WX);
+    const o = T-OUT-sweep(along(x,y,cb,sb),.45);
+    // debljina = snaga vjetra: od vlasi u zatišju do pune crtice u udaru; dok natpis stoji, polje oko njega je tiše
+    const hush = T>IN && o<0 ? .46 : 1;
+    let K = 9+230*Math.min(m,1.3)**2, L = 0, B = 0, w = .045+.075*n2(x*1.6-T*.12,y*2.2+60)+.64*tone((m-.28)/1.5)*hush;
+    if(flip ? ink2[i] : ink[i]){
+      // crtice u slovima: prvi udar ih poravna i zadeblja, zadnji ih pusti nit po nit
+      const a = T-IN-(RING && RING[0]===IN ? Math.hypot(x-RING[1],y-RING[2])/RS+.15 : sweep(along(x,y,ca,sa),.45))-.1*r;
+      if(a>0 && o<.15+.8*n2(x*1.5+3,y*4)+.08*r){ L = 190; K *= .42; B = 1; w = .36+.34*rise((m-.3)/1.5); }
+    }
+    const buzz = .07*K*Math.min(1,m)*Math.sin(T*(15+5*r)+r*6);
+    const S = L ? 0 : STAND;   // vjetar je savije, a čim popusti, vrati se u okomito
+    const D = 2*Math.sqrt(2*(K+L+S))*(.7-.36*rise((m-.3)/1));
+    let A = ang[i], V = vel[i], H = thk[i], U = vth[i];
+    for(let j=0;j<sub;j++){
+      V += h*(K*Math.sin(2*(to-A))-L*Math.sin(2*(A-G))-S*Math.sin(2*(A-UP))+buzz-D*V); A += h*V;
+      U += h*(300*(w-H)-27*U); H += h*U;
+    }
+    bond[i] += (B-bond[i])*Math.min(1,dt*7);
+    ang[i] = A; vel[i] = V; thk[i] = H; vth[i] = U;
+  }
+  simT = T;
+}
+function simulate(T, full){
+  if(T < simT){ reset(); settle(); }
+  if(full) while(simT < T-.001) step(Math.min(T,simT+1/60), Math.min(T-simT,1/60));
+  else if(T > simT) step(T, Math.min(T-simT,.05));
+  for(let i=0;i<N;i++){
+    let a = ang[i]/Math.PI; a = Math.floor((a-Math.floor(a))*65535);
+    data[i*4] = a>>8; data[i*4+1] = a&255; data[i*4+2] = Math.max(0,Math.min(1,thk[i]))*255; data[i*4+3] = bond[i]*255;
+  }
+}
+
+reset();
+
+function start(){
+  const sh = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
+  gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(pr, n), uR = U('R'), uP = U('P'), uM = U('M'), uO = U('O'), uD = U('D');
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for(const k of ['MIN_FILTER','MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.NEAREST);
+  for(const k of ['WRAP_S','WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.CLAMP_TO_EDGE);
+
+  function layout(){
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = cv.width = Math.max(1, Math.round(innerWidth*dpr));
+    const H = cv.height = Math.max(1, Math.round(innerHeight*dpr));
+    const lines = W/H > 1.3 ? ['VOLIM KAD','ZAPUŠE'] : ['VOLIM','KAD','ZAPUŠE'], txt = typeset(lines);
+    const P = Math.max(4, Math.floor(Math.min(W*.86/txt.w, H*.7/(txt.h+3))));   // malo veći rub gore i dolje, u skladu s lijevim i desnim
+    const x0 = Math.floor((W-txt.w*P)/2), y0 = Math.floor((H-txt.h*P)/2);
+    const ox = Math.ceil(x0/P), oy = Math.ceil(y0/P), X = x0-ox*P, Y = y0-oy*P;
+    cols = Math.ceil((W-X)/P); rows = Math.ceil((H-Y)/P); N = cols*rows;
+    const S = Math.min(W,H); unit = P/S; GRID = [X, Y, S, dpr]; BX = cols*unit; BY = rows*unit;
+    [ang, vel, thk, vth, goal, bond, jit] = [0,0,0,0,0,0,0].map(() => new Float32Array(N));
+    ink = new Uint8Array(N); data = new Uint8Array(N*4);
+    for(let i=0;i<N;i++) jit[i] = tab[(i*7919)&65535];
+    // ink/goal: natpis latinicom; ink2/goal2: isti natpis s glagoljičnim E
+    goal2 = new Float32Array(N); ink2 = new Uint8Array(N);
+    const mark = (pts, I, A) => { for(const [x,y,a] of pts){ const c = x+ox, r = y+oy; if(c>=0 && c<cols && r>=0 && r<rows){ I[r*cols+c] = 1; A[r*cols+c] = a; } } };
+    mark(txt.pts, ink, goal); mark(typeset(lines, true).pts, ink2, goal2);
+    gl.viewport(0,0,W,H);
+    gl.uniform2f(uR, W, H); gl.uniform1f(uP, P); gl.uniform2f(uM, cols, rows); gl.uniform2f(uO, X, Y);
+  }
+  // dan i noć prema Suncu nad Senjem: noć se spušta kroz građanski sumrak (od +2° do -6°)
+  // #dan ili #noc na kraju adrese ručno odabere jedno od dvoje
+  const sunAlt = (d, lat = 44.99, lon = 14.9) => {
+    const r = Math.PI/180, n = d/864e5-10957.5, g = (357.529+.98560028*n)*r;
+    const L = (280.459+.98564736*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*r, e = (23.439-3.6e-7*n)*r;
+    const dec = Math.asin(Math.sin(e)*Math.sin(L)), ra = Math.atan2(Math.cos(e)*Math.sin(L), Math.cos(L));
+    const ha = ((18.697374558+24.06570982441908*n)*15+lon)*r-ra;
+    return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(ha))/r;
+  };
+  let dark = 0, night = 0;
+  const sky = () => {
+    const h = location.hash.toLowerCase();
+    dark = h==='#noc' || h==='#noć' ? 1 : h==='#dan' ? 0 : rise((2-sunAlt(new Date()))/8);
+    document.documentElement.classList.toggle('night', dark > .5);
+  };
+  sky(); night = dark;
+  const draw = (t, full) => {
+    simulate(t, full);
+    night += (dark-night)*(full ? 1 : .015);
+    gl.uniform1f(uD, night);
+    play(level(list.filter(g => g[0] <= t), t), t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+
+  let t0 = performance.now(), run = !still;
+  const frame = now => { if(run){ draw(Math.max(0, track ? ac.currentTime-t0ac : (now-t0)/1000)); requestAnimationFrame(frame); } };
+  const replay = () => { reset(); settle(); if(track) playTrack(); t0 = performance.now(); if(!run){ run = true; requestAnimationFrame(frame); } };
+  layout(); settle();
+  const resky = () => { sky(); if(!run) draw(2.4, true); };
+  setInterval(resky, 60000); addEventListener('hashchange', resky);
+  if(run) requestAnimationFrame(frame); else draw(2.4, true);
+  addEventListener('resize', () => { const t = simT; layout(); settle(); if(run) simT = t; else draw(2.4, true); });
+  // Pozadinski zvuk kreće čim ga preglednik dopusti: odmah, ili na prvi dodir, klik ili tipku.
+  const wake = () => audio().catch(() => {});
+  audio().catch(() => {});
+  for(const x of ['pointerdown','pointerup','keydown']) addEventListener(x, e => { if(!ac || ac.state !== 'running') wake(e); }, true);
+  // svaki klik (i prvi, koji usput pusti zvuk) pošalje udar od mjesta klika
+  const blow = (px, py) => { if(!run) return replay(); const [X, Y, S, d] = GRID; burst(simT, (px*d-X)/S, (py*d-Y)/S); };
+  cv.addEventListener('click', e => blow(e.clientX, e.clientY));
+  let mt = 0;
+  addEventListener('pointermove', e => {
+    const [X, Y, S, d] = GRID, x = (e.clientX*d-X)/S, y = (e.clientY*d-Y)/S, now = performance.now(), dt = Math.max(.008, (now-mt)/1000);
+    if(now-mt < 200){ const w = .5; MOUSE.vx += ((x-MOUSE.x)/dt-MOUSE.vx)*w; MOUSE.vy += ((y-MOUSE.y)/dt-MOUSE.vy)*w; MOUSE.v = Math.hypot(MOUSE.vx, MOUSE.vy); }
+    MOUSE.x = x; MOUSE.y = y; mt = now;
+  });
+  addEventListener('pointerleave', () => { MOUSE.v = MOUSE.vx = MOUSE.vy = 0; });
+  const msg = document.getElementById('msg');
+  async function load(file){
+    if(!file) return;
+    msg.textContent = 'Čitam udare iz snimke…';
+    try{
+      const ready = audio(), cut = file.size > 6e6 && /mpeg|mp3/.test(file.type+file.name);   // duge mp3 snimke: prvih nekoliko minuta
+      buf = await ac.decodeAudioData(await (cut ? file.slice(0,6e6) : file).arrayBuffer());
+      if(ac.state !== 'running'){ msg.textContent = 'Klikni za početak.'; await ready; } track = analyse(buf); replay();
+      msg.textContent = cut ? 'Snimka je duga, koristim samo početak.' : '';
+      setTimeout(() => msg.textContent = '', 5000);
+    }catch(e){ console.error(e); msg.textContent = 'Ovu datoteku ne mogu pročitati. Probaj mp3 ili wav.'; }
+  }
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); load(e.dataTransfer.files[0]); });
+  document.addEventListener('visibilitychange', () => { if(ac) document.hidden ? ac.suspend() : ac.resume(); });
+  addEventListener('keydown', e => { if(e.target===document.body && (e.code==='Space' || e.code==='Enter')){ e.preventDefault(); blow(innerWidth/2, innerHeight/2); } });
+}
+
+if(!gl) document.body.className = 'plain';
+else Promise.resolve().then(start).catch(e => { console.error(e); document.body.className = 'plain'; });
+}
+</script>
+</body>
+</html>
