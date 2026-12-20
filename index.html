@@ -3,19 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Volim kad zapuše</title>
-<meta name="claude:search" content="Animirani splash screen: mreža kobaltno plavih crtica na podlozi boje kamena. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Kobaltne crtice danju su na svijetlom kamenu, a noću na dubokom noćnom nebu; izmjenjuju se same prema Suncu nad Senjem. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
+<meta name="claude:search" content="Animirani splash screen: mreža kobaltno plavih crtica na podlozi boje kamena. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše; svaki sljedeći put vjetar donese drugu riječ, redom REFUL, BURA, BURRRA pa opet VOLIM KAD ZAPUŠE, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Kobaltne crtice danju su na svijetlom kamenu, a noću na dubokom noćnom nebu; izmjenjuju se same prema Suncu nad Senjem. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{color-scheme:light}
 html,body{height:100%;margin:0;background:#f3efe6;overflow:hidden;transition:background 2s}
 .night,.night body{background:#04060f}
-#msg{position:fixed;z-index:1;left:50%;transform:translateX(-50%);bottom:72px;white-space:nowrap;margin:0;padding:8px 12px;font:500 15px/1.4 Arial,sans-serif;color:#f2f7ff;background:#3034a8;border-radius:3px}
+#msg{position:fixed;z-index:1;left:50%;transform:translateX(-50%);bottom:18px;white-space:nowrap;margin:0;padding:12px 16px;font:600 13px/1 system-ui,Arial,sans-serif;letter-spacing:.06em;color:#3034a8;background:#f3efe6}
+.night #msg{color:#7f84ec;background:#04060f}
 #msg:empty{display:none}
-/* tagovi u donjim kutovima: obični kobaltni pravokutnici, bez ukrasa */
-.tag{position:fixed;z-index:2;bottom:0;margin:0;padding:20px 34px;border:0;border-radius:0;cursor:pointer;
-  font:400 17px/1 system-ui,Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#f3efe6;background:#3034a8}
-.tag:focus-visible{outline:2px solid #3034a8;outline-offset:4px}
-#sky{left:0} #snd{right:0}
+/* tagovi u donjim kutovima: kobaltni natpis na podlozi stranice, s jednom crticom kao u polju.
+   Crtica se na prelazak mišem nagne kao na vjetru; bez zvuka stoji okomito, kao u zatišju. */
+.tag{position:fixed;z-index:2;bottom:18px;margin:0;padding:14px 18px;border:0;border-radius:0;cursor:pointer;display:flex;align-items:center;gap:14px;
+  font:600 15px/1 system-ui,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#3034a8;background:#f3efe6;transition:background 2s,color 2s}
+.tag::before{content:"";width:24px;height:4px;background:currentColor;transform:rotate(-20deg);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.tag:hover::before{transform:rotate(-55deg)}
+#snd[aria-pressed="true"]::before{transform:rotate(90deg)}
+.tag:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.night .tag{color:#7f84ec;background:#04060f}
+#sky{left:18px} #snd{right:18px}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .plain h1{position:static;width:auto;height:auto;clip-path:none;padding:12vh 8vw;color:#3034a8;font:900 15vw/1 "Archivo Black",Arial,sans-serif}
@@ -73,7 +79,7 @@ function series(){
   return p.map((v,i) => [v, i===p.length-1 ? 2+calm : v>1 ? R(2.2,3.6) : v<.5 ? R(1.5,3.2) : R(1.5,2.6)]);
 }
 function reset(){
-  last = 0; cycle = 0; queue = []; RING = null;
+  last = 0; cycle = 0; queue = []; RING = null; word = -1; shownIN = null;
   if(track){ list = track.hits.slice(); IN = track.in; OUT = track.out; AB = track.ab; FB = [(IN+OUT)/2, AB[0], .45]; }
   else { list = INTRO.slice(); next = 11.5; IN = .35; OUT = 6.2; AB = [INTRO[0][6],INTRO[3][6]]; FB = [INTRO[1][0]+.15, INTRO[1][6], INTRO[1][5]]; showAt = OUT+R(12,18); seed = 1+Math.floor(Math.random()*2e9); }
 }
@@ -273,6 +279,9 @@ P:['|---\\','|   |','|   |','|---/','|    ','|    ','|    '],
 U:['|   |','|   |','|   |','|   |','|   |','|   |','\\---/'],
 'Š':['/----','|    ','|    ','\\---\\','    |','    |','----/'],
 E:['|----','|    ','|    ','|--- ','|    ','|    ','|----'],
+R:['|---\\','|   |','|   |','|---/','| \\  ','|  \\ ','|   \\'],
+F:['|----','|    ','|    ','|--- ','|    ','|    ','|    '],
+B:['|---\\','|   |','|   /','|---\\','|   |','|   |','|---/'],
 'Ⰵ':['/---\\','|   |','    |',' ---|','    |','|   |','\\---/'],
 ' ':['  ','  ','  ','  ','  ','  ','  ']};
 const TURN = {'|':Math.PI/2, '-':0, '/':-Math.PI/4, '\\':Math.PI/4, '(':1.28, ')':-1.28}, GAP = 1, LINE = 11;
@@ -299,6 +308,7 @@ function n2(x, y){
 }
 
 // ---- simulacija: svaka crtica je vjetrokaz s inercijom
+let WORDS = [], word = -1, shownIN = null;   // natpisi koji se izmjenjuju i koji je sad na redu
 let GRID = [0,0,1,1], cols, rows, N, ang, vel, thk, vth, goal, bond, ink, goal2, ink2, jit, unit, data, BX, BY, simT = 0, WX = 0, WY = 0;
 const rise = v => { v = Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
 const tone = v => .45*Math.max(0,Math.min(1,v))+.55*rise(v);   // osjetljivije na blag vjetar
@@ -343,6 +353,8 @@ function wind(x, y, T, on){
 function settle(){ for(let i=0;i<N;i++){ wind((i%cols+.5)*unit, (Math.floor(i/cols)+.5)*unit, 0, []); ang[i] = Math.atan2(WY,WX); vel[i] = 0; thk[i] = .07; vth[i] = 0; bond[i] = 0; ang[i] = UP; } simT = 0; }
 function step(T, dt){
   const on = active(T); waves(T, on);
+  // svaki put kad se natpis iznova slaže, vjetar donese sljedeću riječ: VOLIM KAD ZAPUŠE, REFUL, BURA, BURRRA
+  if(IN !== shownIN){ shownIN = IN; word = (word+1)%WORDS.length; ({ink, goal, ink2, goal2} = WORDS[word]); }
   { const f = Math.exp(-dt*5); MOUSE.vx *= f; MOUSE.vy *= f; MOUSE.v *= f; }
   const sub = Math.max(1, Math.ceil(dt*100)), h = dt/sub;
   const first = AB, fc = Math.cos(FB[1]), fs = Math.sin(FB[1]);
@@ -409,8 +421,10 @@ function start(){
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const W = cv.width = Math.max(1, Math.round(innerWidth*dpr));
     const H = cv.height = Math.max(1, Math.round(innerHeight*dpr));
-    const lines = W/H > 1.3 ? ['VOLIM KAD','ZAPUŠE'] : ['VOLIM','KAD','ZAPUŠE'], txt = typeset(lines);
-    const P = Math.max(4, Math.floor(Math.min(W*.86/txt.w, H*.7/(txt.h+3))));   // malo veći rub gore i dolje, u skladu s lijevim i desnim
+    const sets = [W/H > 1.3 ? ['VOLIM KAD','ZAPUŠE'] : ['VOLIM','KAD','ZAPUŠE'], ['REFUL'], ['BURA'], ['BURRRA']];
+    const txts = sets.map(l => typeset(l)), txt = txts[0];
+    // mreža je ista za sve natpise, pa razmak bira onaj kojem treba najviše mjesta
+    const P = Math.max(4, Math.floor(Math.min(...txts.map(t => Math.min(W*.86/t.w, H*.7/(t.h+3))))));   // malo veći rub gore i dolje, u skladu s lijevim i desnim
     const x0 = Math.floor((W-txt.w*P)/2), y0 = Math.floor((H-txt.h*P)/2);
     const ox = Math.ceil(x0/P), oy = Math.ceil(y0/P), X = x0-ox*P, Y = y0-oy*P;
     cols = Math.ceil((W-X)/P); rows = Math.ceil((H-Y)/P); N = cols*rows;
@@ -418,10 +432,14 @@ function start(){
     [ang, vel, thk, vth, goal, bond, jit] = [0,0,0,0,0,0,0].map(() => new Float32Array(N));
     ink = new Uint8Array(N); data = new Uint8Array(N*4);
     for(let i=0;i<N;i++) jit[i] = tab[(i*7919)&65535];
-    // ink/goal: natpis latinicom; ink2/goal2: isti natpis s glagoljičnim E
-    goal2 = new Float32Array(N); ink2 = new Uint8Array(N);
-    const mark = (pts, I, A) => { for(const [x,y,a] of pts){ const c = x+ox, r = y+oy; if(c>=0 && c<cols && r>=0 && r<rows){ I[r*cols+c] = 1; A[r*cols+c] = a; } } };
-    mark(txt.pts, ink, goal); mark(typeset(lines, true).pts, ink2, goal2);
+    // ink/goal: natpis latinicom; ink2/goal2: isti natpis s glagoljičnim E. Svaki natpis stoji na sredini.
+    const mark = (pts, I, A, dx, dy) => { for(const [x,y,a] of pts){ const c = x+dx, r = y+dy; if(c>=0 && c<cols && r>=0 && r<rows){ I[r*cols+c] = 1; A[r*cols+c] = a; } } };
+    WORDS = sets.map((l, k) => {
+      const t = txts[k], dx = ox+Math.round((txt.w-t.w)/2), dy = oy+Math.round((txt.h-t.h)/2);
+      const w = {ink:new Uint8Array(N), goal:new Float32Array(N), ink2:new Uint8Array(N), goal2:new Float32Array(N)};
+      mark(t.pts, w.ink, w.goal, dx, dy); mark(typeset(l, true).pts, w.ink2, w.goal2, dx, dy); return w;
+    });
+    ({ink, goal, ink2, goal2} = WORDS[Math.max(0, word)]);
     gl.viewport(0,0,W,H);
     gl.uniform2f(uR, W, H); gl.uniform1f(uP, P); gl.uniform2f(uM, cols, rows); gl.uniform2f(uO, X, Y);
   }
