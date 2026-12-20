@@ -9,8 +9,13 @@
 :root{color-scheme:light}
 html,body{height:100%;margin:0;background:#f3efe6;overflow:hidden;transition:background 2s}
 .night,.night body{background:#04060f}
-#msg{position:fixed;z-index:1;right:16px;bottom:16px;margin:0;padding:8px 12px;font:500 15px/1.4 Arial,sans-serif;color:#f2f7ff;background:#3034a8;border-radius:3px}
+#msg{position:fixed;z-index:1;left:50%;transform:translateX(-50%);bottom:72px;white-space:nowrap;margin:0;padding:8px 12px;font:500 15px/1.4 Arial,sans-serif;color:#f2f7ff;background:#3034a8;border-radius:3px}
 #msg:empty{display:none}
+/* tagovi u donjim kutovima: obični kobaltni pravokutnici, bez ukrasa */
+.tag{position:fixed;z-index:2;bottom:0;margin:0;padding:20px 34px;border:0;border-radius:0;cursor:pointer;
+  font:400 17px/1 system-ui,Arial,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#f3efe6;background:#3034a8}
+.tag:focus-visible{outline:2px solid #3034a8;outline-offset:4px}
+#sky{left:0} #snd{right:0}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .plain h1{position:static;width:auto;height:auto;clip-path:none;padding:12vh 8vw;color:#3034a8;font:900 15vw/1 "Archivo Black",Arial,sans-serif}
@@ -21,6 +26,8 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 <h1>VOLIM KAD ZAPUŠE</h1>
 <canvas id="c" aria-hidden="true"></canvas>
 <p id="msg" role="status"></p>
+<button id="sky" class="tag" type="button">dan</button>
+<button id="snd" class="tag" type="button" aria-pressed="false">zvuk</button>
 
 <!-- Crta mrežu: svaka crtica stoji na svom mjestu, a kut i debljina stižu iz simulacije -->
 <script id="fs" type="x-shader">
@@ -428,10 +435,13 @@ function start(){
     return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(ha))/r;
   };
   let dark = 0, night = 0;
+  const skyBtn = document.getElementById('sky'), sndBtn = document.getElementById('snd');
   const sky = () => {
     const h = location.hash.toLowerCase();
     dark = h==='#noc' || h==='#noć' ? 1 : h==='#dan' ? 0 : rise((2-sunAlt(new Date()))/8);
     document.documentElement.classList.toggle('night', dark > .5);
+    skyBtn.textContent = dark > .5 ? 'noć' : 'dan';
+    skyBtn.setAttribute('aria-label', dark > .5 ? 'Noć, prebaci na dan' : 'Dan, prebaci na noć');
   };
   sky(); night = dark;
   const draw = (t, full) => {
@@ -448,6 +458,17 @@ function start(){
   const replay = () => { reset(); settle(); if(track) playTrack(); t0 = performance.now(); if(!run){ run = true; requestAnimationFrame(frame); } };
   layout(); settle();
   const resky = () => { sky(); if(!run) draw(2.4, true); };
+  // tag dolje lijevo ručno okrene dan u noć i obrnuto; tag dolje desno pali i gasi zvuk
+  skyBtn.addEventListener('click', () => { location.hash = dark > .5 ? 'dan' : 'noc'; });
+  const sndPaint = () => {
+    sndBtn.textContent = sound ? 'zvuk' : 'bez zvuka'; sndBtn.setAttribute('aria-pressed', !sound);
+  };
+  sndBtn.addEventListener('click', () => {
+    sound = !sound; sndPaint();
+    if(ac && src) src.out.gain.setTargetAtTime(sound ? 1 : 0, ac.currentTime, .1);
+    if(ac && synth) synth.out.setTargetAtTime(sound && !track ? .55 : 0, ac.currentTime, .3);
+  });
+  sndPaint();
   setInterval(resky, 60000); addEventListener('hashchange', resky);
   if(run) requestAnimationFrame(frame); else draw(2.4, true);
   addEventListener('resize', () => { const t = simT; layout(); settle(); if(run) simT = t; else draw(2.4, true); });
