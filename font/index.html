@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<title>Zapuse – varijabilni font</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:Zapuse;src:url(Zapuse-Variable.woff2) format("woff2"),url(Zapuse-Variable.ttf) format("truetype");font-weight:100 900;font-display:block}
+:root{--ink:#0480d0;--w:400;--v:0}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 16px/1.5 system-ui,Arial,sans-serif;padding:max(22px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 60px max(22px,env(safe-area-inset-left))}
+a{color:inherit}
+.z{font-family:Zapuse,system-ui,sans-serif;font-variation-settings:"wght" var(--w),"WIND" var(--v)}
+.glag .z{font-feature-settings:"ss01" 1}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:6vh}
+.lbl{font:600 13px/1 system-ui,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.lbl::before{content:"";display:inline-block;width:22px;height:4px;margin-right:12px;background:currentColor;vertical-align:middle;transform:rotate(-20deg)}
+/* naslov: svako slovo dobije svoj vjetar, a udari prelaze s desna na lijevo kao bura */
+#hero{margin:0;font-size:clamp(54px,15vw,230px);line-height:1;letter-spacing:.02em;word-break:break-word}
+#hero span{font-variation-settings:"wght" var(--w),"WIND" var(--lv,var(--v))}
+.controls{display:flex;flex-wrap:wrap;gap:18px 36px;align-items:center;margin:7vh 0 4vh}
+.controls label{display:flex;align-items:center;gap:14px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:min(240px,60vw);height:4px;background:var(--ink);outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:8px;height:26px;background:var(--ink);border:0;transform:rotate(-20deg);cursor:pointer}
+input[type=range]::-moz-range-thumb{width:8px;height:26px;background:var(--ink);border:0;border-radius:0;cursor:pointer}
+input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:8px}
+.val{min-width:3ch;font-variant-numeric:tabular-nums}
+button,.dl{font:600 13px/1 system-ui,Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);background:none;border:0;padding:12px 0;cursor:pointer;display:inline-flex;align-items:center;gap:12px;text-decoration:none}
+button::before,.dl::before{content:"";width:22px;height:4px;background:currentColor;transform:rotate(-20deg);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+button:hover::before,.dl:hover::before{transform:rotate(-55deg)}
+button[aria-pressed="false"]::before{transform:rotate(90deg)}
+button:focus-visible,.dl:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+#tester{display:block;width:100%;min-height:1.2em;border:0;padding:0;margin:0 0 8vh;font-size:clamp(34px,7vw,96px);line-height:1.15;color:var(--ink);background:none;outline:none;resize:none;overflow:hidden}
+#tester:focus{box-shadow:0 1px 0 var(--ink)}
+h2{margin:0 0 18px}
+.set{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:4px;font-size:44px;line-height:1;margin-bottom:8vh}
+.set span{display:grid;place-items:center;aspect-ratio:1;box-shadow:inset 0 0 0 1px rgba(4,128,208,.15)}
+.dls{display:flex;flex-wrap:wrap;gap:8px 36px;margin-bottom:24px}
+p.note{max-width:42em;margin:0;opacity:.8}
+@media (max-width:600px){ .set{font-size:34px;grid-template-columns:repeat(auto-fill,minmax(50px,1fr))} }
+@media (prefers-reduced-motion:reduce){ #hero span{--lv:var(--v)!important} }
+</style>
+</head>
+<body>
+<header>
+  <span class="lbl">Zapuse · varijabilni font</span>
+  <a class="dl" href="../">početna</a>
+</header>
+
+<h1 id="hero" class="z" aria-label="Volim kad zapuše">VOLIM KAD ZAPUŠE</h1>
+
+<div class="controls">
+  <label class="lbl">debljina <input id="w" type="range" min="100" max="900" value="400"><span class="val" id="wv">400</span></label>
+  <label class="lbl">vjetar <input id="v" type="range" min="0" max="100" value="0"><span class="val" id="vv">0</span></label>
+  <button id="bura" type="button" aria-pressed="true">bura u naslovu</button>
+  <button id="glag" type="button" aria-pressed="false">glagoljično E</button>
+</div>
+
+<textarea id="tester" class="z" rows="2" spellcheck="false" aria-label="Upiši svoj tekst">Reful, bura, burrra! Senj 2026.</textarea>
+
+<h2 class="lbl">Znakovi</h2>
+<div class="set z" id="set" aria-hidden="true"></div>
+
+<h2 class="lbl">Preuzmi</h2>
+<div class="dls">
+  <a class="dl" href="Zapuse-Variable.ttf" download>Zapuse-Variable.ttf</a>
+  <a class="dl" href="Zapuse-Variable.woff2" download>Zapuse-Variable.woff2 (za web)</a>
+</div>
+<p class="note">Slova su složena od crtica, kao u animaciji na početnoj. Os <b>wght</b> (100–900) mijenja debljinu crtica, a os <b>WIND</b> (0–100) pušta buru: svaka crtica se zakrene i malo odnese, svaka malo drukčije. Velika i mala slova su ista. Glagoljično E uključuje se značajkom <b>ss01</b> (ili <b>salt</b>), a Ⰵ (U+2C05) je u fontu i kao zaseban znak. Na webu: <code>font-variation-settings: "wght" 400, "WIND" 30;</code></p>
+
+<script>
+{
+const root = document.documentElement, $ = id => document.getElementById(id);
+const hero = $('hero'), w = $('w'), v = $('v');
+// slova naslova u zasebne dijelove, da svako dobije svoj vjetar
+hero.innerHTML = [...hero.textContent].map(c => c === ' ' ? ' ' : `<span aria-hidden="true">${c}</span>`).join('');
+const spans = [...hero.querySelectorAll('span')];
+const sync = () => { root.style.setProperty('--w', w.value); root.style.setProperty('--v', v.value); $('wv').textContent = w.value; $('vv').textContent = v.value; };
+w.oninput = v.oninput = sync; sync();
+// znakovi
+$('set').innerHTML = [...'ABCČĆDĐEFGHIJKLMNOPQRSŠTUVWXYZŽⰅ0123456789.,:;!?\'"()/-+='].map(c => `<span>${c}</span>`).join('');
+// gumbi
+const toggle = (b, f) => b.onclick = () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); f(on); };
+toggle($('glag'), on => document.body.classList.toggle('glag', on));
+let gust = true; toggle($('bura'), on => { gust = on; if(!on) spans.forEach(s => s.style.removeProperty('--lv')); });
+// bura u naslovu: udari s nepravilnim razmacima prelaze preko slova s desna na lijevo
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let hits = [], next = .8;
+const frame = now => {
+  const t = now/1000;
+  if(gust && !still){
+    if(t > next){ hits.push([t, .55+Math.random()*.6]); next = t+(Math.random() < .3 ? .7+Math.random() : 2.5+Math.random()*4); }
+    hits = hits.filter(h => t-h[0] < 6);
+    spans.forEach((s, i) => {
+      const x = 1-i/(spans.length-1);                        // desno je 0: bura dolazi s desna
+      let k = 0;
+      for(const [t0, p] of hits){ const a = t-t0-x*.9; if(a > 0) k += p*(1-Math.exp(-a*9))*Math.exp(-a*1.1)*(1+.25*Math.sin(a*13+i)); }
+      s.style.setProperty('--lv', Math.min(100, +v.value+k*100).toFixed(1));
+    });
+  }
+  requestAnimationFrame(frame);
+};
+requestAnimationFrame(frame);
+// polje za tekst raste s tekstom
+const fit = () => { const ta = $('tester'); ta.style.height = 'auto'; ta.style.height = ta.scrollHeight+'px'; };
+$('tester').oninput = fit; document.fonts.ready.then(fit); addEventListener('resize', fit);
+}
+</script>
+</body>
+</html>
