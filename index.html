@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>Volim kad zapuše</title>
-<meta name="claude:search" content="Animirani splash screen: mreža rizografski plavih crtica na bijelom papiru. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše; svaki sljedeći put vjetar donese drugu riječ, redom REFUL, BURA, BURRRA pa opet VOLIM KAD ZAPUŠE, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Plave crtice danju su na bijelom papiru, a noću na dubokom morskom plavom; izmjenjuju se same prema Suncu nad Senjem. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
+<meta name="claude:search" content="Animirani splash screen: mreža rizografski plavih crtica na bijelom papiru. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše; svaki sljedeći put vjetar donese drugu riječ, redom REFUL, BURA, BURRRA pa opet VOLIM KAD ZAPUŠE, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Plave crtice su na bijelom papiru. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <style>
 :root{color-scheme:light}
 html,body{height:100%;margin:0;background:#ffffff;overflow:hidden;transition:background 2s}
-.night,.night body{background:#021526}
 #msg{position:fixed;z-index:1;left:50%;transform:translateX(-50%);bottom:18px;white-space:nowrap;margin:0;padding:12px 16px;font:600 13px/1 system-ui,Arial,sans-serif;letter-spacing:.06em;color:#0480d0;background:#ffffff}
-.night #msg{color:#4ba8ee;background:#021526}
 #msg:empty{display:none}
-/* tagovi u donjim kutovima: plavi natpis na podlozi stranice, s jednom crticom kao u polju.
+/* tag dolje desno: plavi natpis na podlozi stranice, s jednom crticom kao u polju.
    Crtica se na prelazak mišem nagne kao na vjetru; bez zvuka stoji okomito, kao u zatišju. */
 .tag{position:fixed;z-index:2;bottom:18px;margin:0;padding:14px 18px;border:0;border-radius:0;cursor:pointer;display:flex;align-items:center;gap:14px;
   font:600 15px/1 system-ui,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#0480d0;background:#ffffff;transition:background 2s,color 2s}
@@ -21,8 +19,7 @@ html,body{height:100%;margin:0;background:#ffffff;overflow:hidden;transition:bac
 .tag:hover::before{transform:rotate(-55deg)}
 #snd[aria-pressed="true"]::before{transform:rotate(90deg)}
 .tag:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-.night .tag{color:#4ba8ee;background:#021526}
-#sky{left:max(18px,env(safe-area-inset-left))} #snd{right:max(18px,env(safe-area-inset-right))}
+#snd{right:max(18px,env(safe-area-inset-right))}
 .tag{bottom:max(18px,env(safe-area-inset-bottom))}
 button{-webkit-tap-highlight-color:transparent}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -37,7 +34,6 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 <h1>VOLIM KAD ZAPUŠE</h1>
 <canvas id="c" aria-hidden="true"></canvas>
 <p id="msg" role="status"></p>
-<button id="sky" class="tag" type="button">dan</button>
 <button id="snd" class="tag" type="button" aria-pressed="false">zvuk</button>
 
 <!-- Crta mrežu: svaka crtica stoji na svom mjestu, a kut i debljina stižu iz simulacije -->
@@ -45,17 +41,41 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 precision highp float;
 uniform vec2 R, M, O;   // platno u px, broj crtica, pomak mreže
 uniform float P;        // razmak crtica u px
-uniform float D;        // 0 dan, 1 noć
 uniform float Z;        // na mobitelu sve malo krupnije
 uniform sampler2D F;
+uniform sampler2D V;    // r: koliko se crtica vrti (razmaz po luku), a: koliko je mjesto mutno
 void main(){
   vec2 q = (vec2(gl_FragCoord.x, R.y-gl_FragCoord.y)-O)/P, f = (fract(q)-.5)*P;
   vec4 v = texture2D(F,(floor(q)+.5)/M);
-  float a = (v.r*65280.+v.g*255.)/65536.*3.14159265, c = cos(a), s = sin(a);
-  vec2 d = abs(vec2(c*f.x+s*f.y, c*f.y-s*f.x)) - .5*vec2(mix(.87,1.,v.a)*P, max(min(v.b*Z,.92)*P,1.1*Z));
-  float ink = clamp(.5-d.x,0.,1.)*clamp(.5-d.y,0.,1.);
-  // boje s rizografa (inspo.jpg): plava tinta na bijelom papiru; noću ista tinta na dubokom morskom plavom
-  gl_FragColor = vec4(mix(mix(vec3(1.),vec3(.008,.082,.149),D), vec3(.016,.502,.816), ink),1.);
+  float a = (v.r*65280.+v.g*255.)/65536.*3.14159265;
+  // crtica koja se brzo okreće razmaže se po luku koji je prešla (zamućenje slike dolazi poslije)
+  float sp = texture2D(V,(floor(q)+.5)/M).r*1.9, ink = 0.;
+  vec2 half_ = .5*vec2(mix(.87,1.,v.a)*P, max(min(v.b*Z,.92)*P,1.1*Z));
+  for(int k=0;k<12;k++){
+    float b = a+sp*(float(k)/11.-.5), c = cos(b), s = sin(b);
+    vec2 d = abs(vec2(c*f.x+s*f.y, c*f.y-s*f.x))-half_;
+    ink += clamp(.5-d.x,0.,1.)*clamp(.5-d.y,0.,1.);
+  }
+  ink = min(1., ink/12.*(1.+sp*.35));   // razmazana crtica malo blijedi, ali ne nestaje
+  // boje s rizografa (inspo.jpg): plava tinta na bijelom papiru
+  gl_FragColor = vec4(mix(vec3(1.), vec3(.016,.502,.816), ink),1.);
+}
+</script>
+
+<!-- Zamućenje: gotova slika se zamuti u dva prolaza (vodoravno pa okomito), na svakom mjestu
+     onoliko koliko ondje puše i koliko se crtice vrte; mutno je sve, i polje i natpis -->
+<script id="bs" type="x-shader">
+precision highp float;
+uniform vec2 R, M, O, DIR;
+uniform float P, MAXR;
+uniform sampler2D S, V;
+void main(){
+  vec2 g = (vec2(gl_FragCoord.x, R.y-gl_FragCoord.y)-O)/P;
+  float r = texture2D(V, g/M).a*MAXR;      // mapa zamućenja je glatka, pa nema rubova mreže
+  vec2 uv = gl_FragCoord.xy/R;
+  vec4 acc = vec4(0.); float ws = 0.;
+  for(int k=-8;k<=8;k++){ float t = float(k)/8., w = exp(-t*t*2.5); acc += w*texture2D(S, uv+DIR*t*r/R); ws += w; }
+  gl_FragColor = acc/ws;
 }
 </script>
 
@@ -316,7 +336,7 @@ function n2(x, y){
 
 // ---- simulacija: svaka crtica je vjetrokaz s inercijom
 let WORDS = [], word = -1, shownIN = null;   // natpisi koji se izmjenjuju i koji je sad na redu
-let GRID = [0,0,1,1], cols, rows, N, ang, vel, thk, vth, goal, bond, ink, goal2, ink2, jit, unit, data, BX, BY, simT = 0, WX = 0, WY = 0;
+let GRID = [0,0,1,1], cols, rows, N, ang, vel, thk, vth, goal, bond, ink, goal2, ink2, jit, unit, data, spin, blur, BX, BY, simT = 0, WX = 0, WY = 0;
 const rise = v => { v = Math.max(0,Math.min(1,v)); return v*v*(3-2*v); };
 const tone = v => .45*Math.max(0,Math.min(1,v))+.55*rise(v);   // osjetljivije na blag vjetar
 const sweep = (s, k) => s/6*(1+k*s);
@@ -398,9 +418,16 @@ function simulate(T, full){
   if(T < simT){ reset(); settle(); }
   if(full) while(simT < T-.001) step(Math.min(T,simT+1/60), Math.min(T-simT,1/60));
   else if(T > simT) step(T, Math.min(T-simT,.05));
+  // fokus luta: po slici plutaju oštre i mutne mrlje, a cijela slika povremeno izoštri ili rastopi fokus
+  const breath = .35+1.1*rise(n2(T*.13, 3.7)*1.5-.25);
   for(let i=0;i<N;i++){
     let a = ang[i]/Math.PI; a = Math.floor((a-Math.floor(a))*65535);
     data[i*4] = a>>8; data[i*4+1] = a&255; data[i*4+2] = Math.max(0,Math.min(1,thk[i]))*255; data[i*4+3] = bond[i]*255;
+    const x = (i%cols+.5)*unit, y = (Math.floor(i/cols)+.5)*unit;
+    const fog = rise(n2(x*1.3+T*.09, y*1.3-T*.06)*1.9-.55)*.75+.25*rise(n2(x*3.2-T*.21, y*3.2+T*.17+20)*2-.7);
+    const sv = Math.min(1, Math.abs(vel[i])/6), bv = Math.min(1, fog*breath*.7+.55*sv+.4*Math.max(0,thk[i]-.1));
+    blur[i*2] += (sv*255-blur[i*2])*.5; blur[i*2+1] += (bv*255-blur[i*2+1])*.12;
+    spin[i*2] = blur[i*2]; spin[i*2+1] = blur[i*2+1];
   }
 }
 
@@ -412,14 +439,31 @@ function start(){
     if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
     return s;
   };
-  const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));
-  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, document.getElementById('fs').textContent));
-  gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr); gl.useProgram(pr);
+  const prog = id => { const p = gl.createProgram();
+    gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, document.getElementById(id).textContent));
+    gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); return p; };
+  const pr = prog('fs'), pb = prog('bs'); gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-  const U = n => gl.getUniformLocation(pr, n), uR = U('R'), uP = U('P'), uM = U('M'), uO = U('O'), uD = U('D'), uZ = U('Z');
+  const U = n => gl.getUniformLocation(pr, n), uR = U('R'), uP = U('P'), uM = U('M'), uO = U('O'), uZ = U('Z');
+  gl.uniform1i(U('F'), 0); gl.uniform1i(U('V'), 1);
+  const B = n => gl.getUniformLocation(pb, n), bR = B('R'), bM = B('M'), bO = B('O'), bP = B('P'), bX = B('MAXR'), bD = B('DIR');
+  gl.useProgram(pb); gl.uniform1i(B('S'), 2); gl.uniform1i(B('V'), 1); gl.useProgram(pr);
+  // dvije slike za prolaze zamućenja
+  const tex = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    for(const k of ['MIN_FILTER','MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.LINEAR);
+    for(const k of ['WRAP_S','WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.CLAMP_TO_EDGE); return t; };
+  gl.activeTexture(gl.TEXTURE2);
+  const fb = [0,1].map(() => { const t = tex(), f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return {t, f}; });
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const tV = gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, tV);
+  for(const k of ['MIN_FILTER','MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.LINEAR);
+  for(const k of ['WRAP_S','WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
   for(const k of ['MIN_FILTER','MAG_FILTER']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.NEAREST);
   for(const k of ['WRAP_S','WRAP_T']) gl.texParameteri(gl.TEXTURE_2D, gl['TEXTURE_'+k], gl.CLAMP_TO_EDGE);
@@ -439,7 +483,7 @@ function start(){
     cols = Math.ceil((W-X)/P); rows = Math.ceil((H-Y)/P); N = cols*rows;
     const S = Math.min(W,H); unit = P/S; GRID = [X, Y, S, dpr]; BX = cols*unit; BY = rows*unit;
     [ang, vel, thk, vth, goal, bond, jit] = [0,0,0,0,0,0,0].map(() => new Float32Array(N));
-    ink = new Uint8Array(N); data = new Uint8Array(N*4);
+    ink = new Uint8Array(N); data = new Uint8Array(N*4); spin = new Uint8Array(N*2); blur = new Float32Array(N*2);
     for(let i=0;i<N;i++) jit[i] = tab[(i*7919)&65535];
     // ink/goal: natpis latinicom; ink2/goal2: isti natpis s glagoljičnim E. Svaki natpis stoji na sredini.
     const mark = (pts, I, A, dx, dy) => { for(const [x,y,a] of pts){ const c = x+dx, r = y+dy; if(c>=0 && c<cols && r>=0 && r<rows){ I[r*cols+c] = 1; A[r*cols+c] = a; } } };
@@ -451,43 +495,32 @@ function start(){
     ({ink, goal, ink2, goal2} = WORDS[Math.max(0, word)]);
     gl.viewport(0,0,W,H);
     gl.uniform2f(uR, W, H); gl.uniform1f(uP, P); gl.uniform2f(uM, cols, rows); gl.uniform2f(uO, X, Y); gl.uniform1f(uZ, tall ? 1.3 : 1);
+    gl.activeTexture(gl.TEXTURE2);
+    for(const b of fb){ gl.bindTexture(gl.TEXTURE_2D, b.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.useProgram(pb); gl.uniform2f(bR, W, H); gl.uniform1f(bP, P); gl.uniform2f(bM, cols, rows); gl.uniform2f(bO, X, Y); gl.uniform1f(bX, P*1.6); gl.useProgram(pr);
   }
-  // dan i noć prema Suncu nad Senjem: noć se spušta kroz građanski sumrak (od +2° do -6°)
-  // #dan ili #noc na kraju adrese ručno odabere jedno od dvoje
-  const sunAlt = (d, lat = 44.99, lon = 14.9) => {
-    const r = Math.PI/180, n = d/864e5-10957.5, g = (357.529+.98560028*n)*r;
-    const L = (280.459+.98564736*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*r, e = (23.439-3.6e-7*n)*r;
-    const dec = Math.asin(Math.sin(e)*Math.sin(L)), ra = Math.atan2(Math.cos(e)*Math.sin(L), Math.cos(L));
-    const ha = ((18.697374558+24.06570982441908*n)*15+lon)*r-ra;
-    return Math.asin(Math.sin(lat*r)*Math.sin(dec)+Math.cos(lat*r)*Math.cos(dec)*Math.cos(ha))/r;
-  };
-  let dark = 0, night = 0;
-  const skyBtn = document.getElementById('sky'), sndBtn = document.getElementById('snd');
-  const sky = () => {
-    const h = location.hash.toLowerCase();
-    dark = h==='#noc' || h==='#noć' ? 1 : h==='#dan' ? 0 : rise((2-sunAlt(new Date()))/8);
-    document.documentElement.classList.toggle('night', dark > .5);
-    skyBtn.textContent = dark > .5 ? 'noć' : 'dan';
-    skyBtn.setAttribute('aria-label', dark > .5 ? 'Noć, prebaci na dan' : 'Dan, prebaci na noć');
-    document.querySelector('meta[name=theme-color]').content = dark > .5 ? '#021526' : '#ffffff';
-  };
-  sky(); night = dark;
+  const sndBtn = document.getElementById('snd');
   const draw = (t, full) => {
     simulate(t, full);
-    night += (dark-night)*(full ? 1 : .015);
-    gl.uniform1f(uD, night);
     play(level(list.filter(g => g[0] <= t), t), t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE1); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE_ALPHA, cols, rows, 0, gl.LUMINANCE_ALPHA, gl.UNSIGNED_BYTE, spin);
+    gl.activeTexture(gl.TEXTURE0);
+    // 1. crtice u prvu sliku, 2. vodoravno zamućenje u drugu, 3. okomito zamućenje na ekran
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb[0].f); gl.useProgram(pr); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(pb); gl.activeTexture(gl.TEXTURE2);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb[1].f); gl.bindTexture(gl.TEXTURE_2D, fb[0].t); gl.uniform2f(bD, 1, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, fb[1].t); gl.uniform2f(bD, 0, 1); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE0); gl.useProgram(pr);
   };
 
   let t0 = performance.now(), run = !still;
   const frame = now => { if(run){ draw(Math.max(0, track ? ac.currentTime-t0ac : (now-t0)/1000)); requestAnimationFrame(frame); } };
   const replay = () => { reset(); settle(); if(track) playTrack(); t0 = performance.now(); if(!run){ run = true; requestAnimationFrame(frame); } };
   layout(); settle();
-  const resky = () => { sky(); if(!run) draw(2.4, true); };
-  // tag dolje lijevo ručno okrene dan u noć i obrnuto; tag dolje desno pali i gasi zvuk
-  skyBtn.addEventListener('click', () => { location.hash = dark > .5 ? 'dan' : 'noc'; });
+  // tag dolje desno pali i gasi zvuk
   const sndPaint = () => {
     sndBtn.textContent = sound ? 'zvuk' : 'bez zvuka'; sndBtn.setAttribute('aria-pressed', !sound);
   };
@@ -497,7 +530,6 @@ function start(){
     if(ac && synth) synth.out.setTargetAtTime(sound && !track ? .55 : 0, ac.currentTime, .3);
   });
   sndPaint();
-  setInterval(resky, 60000); addEventListener('hashchange', resky);
   if(run) requestAnimationFrame(frame); else draw(2.4, true);
   addEventListener('resize', () => { const t = simT; layout(); settle(); if(run) simT = t; else draw(2.4, true); });
   // Pozadinski zvuk kreće čim ga preglednik dopusti: odmah, ili na prvi dodir, klik ili tipku.
