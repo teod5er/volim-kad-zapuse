@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <title>Volim kad zapuše</title>
 <meta name="claude:search" content="Animirani splash screen: mreža kobaltno plavih crtica na podlozi boje kamena. Svaka crtica je mali vjetrokaz koji se okreće za burom. Prvi udar složi natpis VOLIM KAD ZAPUŠE, najjači ga otpuše; svaki sljedeći put vjetar donese drugu riječ, redom REFUL, BURA, BURRRA pa opet VOLIM KAD ZAPUŠE, a refuli i vrtlozi se nastavljaju. Zvuk bure prati udare, a mp3 dovučen na stranicu može voditi animaciju. Natpis se najprije složi latinicom, a lakši udar zatim okrene slova E u glagoljično E. Kobaltne crtice danju su na svijetlom kamenu, a noću na dubokom noćnom nebu; izmjenjuju se same prema Suncu nad Senjem. Kursor svojim prolaskom pomiče crtice. Klik pusti udar koji se širi od mjesta klika, razbaca crtice i iznova složi natpis; razmaknica isto, iz sredine. Vector field, flow field, generative wind.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3efe6">
 <style>
 :root{color-scheme:light}
 html,body{height:100%;margin:0;background:#f3efe6;overflow:hidden;transition:background 2s}
@@ -21,8 +22,77 @@ html,body{height:100%;margin:0;background:#f3efe6;overflow:hidden;transition:bac
 #snd[aria-pressed="true"]::before{transform:rotate(90deg)}
 .tag:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .night .tag{color:#7f84ec;background:#04060f}
-#sky{left:18px} #snd{right:18px}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+#sky{left:max(18px,env(safe-area-inset-left))} #snd{right:max(18px,env(safe-area-inset-right))}
+.tag{bottom:max(18px,env(safe-area-inset-bottom))}
+button{-webkit-tap-highlight-color:transparent}
+/* glavni izbornik: gumb gore desno, ploča koja dolazi s desna kao nalet */
+#menu{z-index:4;top:max(18px,env(safe-area-inset-top));bottom:auto;right:max(18px,env(safe-area-inset-right))}
+#menu::before{box-shadow:0 -7px 0 currentColor,0 7px 0 currentColor;transform:rotate(-14deg)}
+#menu:hover::before{transform:rotate(-30deg)}
+#menu[aria-expanded="true"]::before{box-shadow:none;transform:rotate(-45deg)}
+#nav{position:fixed;z-index:3;top:0;right:0;bottom:0;width:min(440px,100%);box-sizing:border-box;overflow:auto;overscroll-behavior:contain;
+  padding:calc(max(18px,env(safe-area-inset-top)) + 76px) 36px calc(36px + env(safe-area-inset-bottom));
+  color:#3034a8;background:#f3efe6;box-shadow:-1px 0 0 currentColor;
+  transform:translateX(102%);visibility:hidden;transition:transform .55s cubic-bezier(.2,.9,.2,1),visibility 0s .55s,background 2s,color 2s}
+#nav.open{transform:none;visibility:visible;transition:transform .55s cubic-bezier(.2,.9,.2,1),visibility 0s,background 2s,color 2s}
+.night #nav{color:#7f84ec;background:#04060f}
+#nav h2{margin:34px 0 8px;font:600 12px/1 system-ui,Arial,sans-serif;letter-spacing:.22em;text-transform:uppercase;opacity:.6}
+#nav h2:first-child{margin-top:0}
+#nav button{display:flex;align-items:center;gap:16px;width:100%;margin:0;padding:10px 0;border:0;background:none;color:inherit;cursor:pointer;text-align:left;text-transform:uppercase}
+#nav button::before{content:"";flex:none;width:26px;height:5px;background:currentColor;transform:rotate(-20deg);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+#nav button:hover::before{transform:rotate(-55deg)}
+#nav button:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+#nav .w{font:900 clamp(28px,8.5vw,38px)/1 "Archivo Black","Arial Black",system-ui,sans-serif;letter-spacing:.01em}
+#nav .w::before{width:32px;height:7px}
+#nav .row{display:flex;flex-wrap:wrap;gap:0 28px}
+#nav .o{width:auto;font:600 15px/1 system-ui,Arial,sans-serif;letter-spacing:.14em;padding:12px 0}
+/* odabrano puše (nagnuta crtica), neodabrano stoji u zatišju */
+#nav .o[aria-pressed="false"]{opacity:.55}
+#nav .o[aria-pressed="false"]::before{transform:rotate(90deg)}
+#nav .o[aria-pressed="false"]:hover{opacity:1}
+#nav .o[aria-pressed="false"]:hover::before{transform:rotate(-55deg)}
+#nav p{margin:38px 0 0;max-width:30em;font:400 15px/1.55 system-ui,Arial,sans-serif;opacity:.8}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+/* O buri: crtice u polju slažu fotografiju, a kartica uz nju nosi pravu fotografiju i tekst */
+.bura #sky,.bura #snd,.bura #msg{display:none}
+#bura{position:fixed;z-index:2;left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));width:min(400px,calc(100% - 36px));
+  color:#3034a8;background:#f3efe6;transform:translateY(calc(100% + 40px));visibility:hidden;
+  transition:transform .6s cubic-bezier(.2,.9,.2,1),visibility 0s .6s,background 2s,color 2s}
+#bura.open{transform:none;visibility:visible;transition:transform .6s cubic-bezier(.2,.9,.2,1),visibility 0s,background 2s,color 2s}
+.night #bura{color:#7f84ec;background:#04060f}
+#bura figure{margin:0;display:grid;grid-template-columns:1fr;gap:0}
+#bura .ph{position:relative;display:block;width:100%;aspect-ratio:3/2;padding:0;border:0;background:currentColor;cursor:zoom-in;overflow:hidden}
+#bura .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .5s}
+#bura .ph.none{display:none}
+#bura figure:has(.none){grid-template-columns:1fr}
+@media (min-width:601px){ #bura:not(.big) .ph{aspect-ratio:16/9} }
+#bura figcaption{padding:20px 22px 6px}
+#bura .n{margin:0 0 10px;font:600 12px/1 system-ui,Arial,sans-serif;letter-spacing:.22em;opacity:.6}
+#bura h2{margin:0 0 8px;font:900 clamp(26px,7vw,34px)/1 "Archivo Black","Arial Black",system-ui,sans-serif;text-transform:uppercase}
+#bura .tx{margin:0;font:400 15px/1.5 system-ui,Arial,sans-serif;min-height:4.5em}
+#bura .src{margin:8px 0 0;font:400 11px/1.4 system-ui,Arial,sans-serif;opacity:.55}
+#bura .src:empty{display:none}
+#bura .ctl{display:flex;align-items:center;gap:4px;padding:8px 10px 10px}
+#bura .ctl button{margin:0;border:0;background:none;color:inherit;cursor:pointer;font:600 13px/1 system-ui,Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:12px}
+#bura .ctl button:focus-visible,#bura .ph:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+#bura .dots{display:flex;flex:1;justify-content:center}
+#bura .dots button{padding:12px 5px}
+#bura .dots button::before{content:"";display:block;width:4px;height:18px;background:currentColor;opacity:.45;transition:transform .5s cubic-bezier(.3,1.6,.5,1),opacity .3s}
+#bura .dots [aria-current="true"]::before{transform:rotate(-60deg);opacity:1}
+#bura .x{opacity:.7}
+@media (max-width:600px){
+  #bura{left:10px;bottom:max(10px,env(safe-area-inset-bottom));width:calc(100% - 20px)}
+  #bura figure{grid-template-columns:96px 1fr}
+  #bura .ph{aspect-ratio:auto;height:100%;min-height:120px}
+  #bura figcaption{padding:16px 16px 4px}
+  #bura .tx{font-size:14px;min-height:0}
+  #bura.big figure{grid-template-columns:1fr}
+  #bura.big .ph{aspect-ratio:4/3;height:auto}
+}
+#bura.big .ph{cursor:zoom-out}
+@media (min-width:601px){ #bura.big{width:min(720px,calc(100% - 36px))} }
+@media (max-width:600px){ #msg{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 62px)} }
+@media (prefers-reduced-motion:reduce){ #nav,#nav.open{transition:none} }
 h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%)}
 .plain h1{position:static;width:auto;height:auto;clip-path:none;padding:12vh 8vw;color:#3034a8;font:900 15vw/1 "Archivo Black",Arial,sans-serif}
 .plain canvas{display:none}
@@ -34,6 +104,49 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 <p id="msg" role="status"></p>
 <button id="sky" class="tag" type="button">dan</button>
 <button id="snd" class="tag" type="button" aria-pressed="false">zvuk</button>
+<button id="menu" class="tag" type="button" aria-expanded="false" aria-controls="nav">izbornik</button>
+<nav id="nav" aria-label="Glavni izbornik" inert>
+  <h2>Bura</h2>
+  <button class="w" type="button" id="toBura">O buri</button>
+  <h2>Pusti natpis</h2>
+  <button class="w" type="button" data-w="0">Volim kad zapuše</button>
+  <button class="w" type="button" data-w="1">Reful</button>
+  <button class="w" type="button" data-w="2">Bura</button>
+  <button class="w" type="button" data-w="3">Burrra</button>
+  <h2>Nebo</h2>
+  <div class="row">
+    <button class="o" type="button" data-sky="">po Suncu</button>
+    <button class="o" type="button" data-sky="dan">dan</button>
+    <button class="o" type="button" data-sky="noc">noć</button>
+  </div>
+  <h2>Zvuk</h2>
+  <div class="row">
+    <button class="o" type="button" data-snd="1">zvuk</button>
+    <button class="o" type="button" data-snd="0">bez zvuka</button>
+  </div>
+  <div class="row">
+    <button class="o" type="button" id="file">učitaj snimku bure</button>
+    <input id="pick" type="file" accept="audio/*" hidden>
+  </div>
+  <p>Svaka crtica je mali vjetrokaz koji se okreće za burom. Dodirni ili klikni i pusti udar, povuci prstom ili mišem pa pomakni zrak. Razmaknica puše iz sredine. Snimka bure (mp3 ili wav) može voditi vjetar.</p>
+</nav>
+<section id="bura" aria-label="O buri" aria-roledescription="vrtuljak" inert>
+  <figure>
+    <button class="ph" type="button" aria-label="Povećaj fotografiju"><img alt=""></button>
+    <figcaption aria-live="polite">
+      <p class="n"><span class="i">01</span> / <span class="c">06</span></p>
+      <h2></h2>
+      <p class="tx"></p>
+      <p class="src"></p>
+    </figcaption>
+  </figure>
+  <div class="ctl">
+    <button type="button" class="pv" aria-label="Prethodna fotografija">natrag</button>
+    <div class="dots"></div>
+    <button type="button" class="nx" aria-label="Sljedeća fotografija">dalje</button>
+    <button type="button" class="x">zatvori</button>
+  </div>
+</section>
 
 <!-- Crta mrežu: svaka crtica stoji na svom mjestu, a kut i debljina stižu iz simulacije -->
 <script id="fs" type="x-shader">
@@ -282,6 +395,7 @@ E:['|----','|    ','|    ','|--- ','|    ','|    ','|----'],
 R:['|---\\','|   |','|   |','|---/','| \\  ','|  \\ ','|   \\'],
 F:['|----','|    ','|    ','|--- ','|    ','|    ','|    '],
 B:['|---\\','|   |','|   /','|---\\','|   |','|   |','|---/'],
+'-':['   ','   ','   ','---','   ','   ','   '],
 'Ⰵ':['/---\\','|   |','    |',' ---|','    |','|   |','\\---/'],
 ' ':['  ','  ','  ','  ','  ','  ','  ']};
 const TURN = {'|':Math.PI/2, '-':0, '/':-Math.PI/4, '\\':Math.PI/4, '(':1.28, ')':-1.28}, GAP = 1, LINE = 11;
@@ -305,6 +419,46 @@ function n2(x, y){
   const h = (a,b) => tab[((a&255)<<8)|(b&255)];
   const p = h(i,j), q = h(i,j+1);
   return (p+(h(i+1,j)-p)*f)*(1-g) + (q+(h(i+1,j+1)-q)*f)*g;
+}
+
+// ---- O buri: fotografije koje vjetar slaže od crtica.
+// Fotografije stavi u mapu bura/ pod ovim imenima; src: tko je snimio (može ostati prazno).
+const SLIDES = [
+  {img:'bura/01.jpg', alt:'Kameni svjetionik na lukobranu, a oko njega uzburkano more i morska prašina koju diže bura', src:'Lucijan Spanić', h:'Bura', t:'Hladan i suh vjetar koji se s kopna, preko primorskih planina, ruši prema moru. Puše sa sjeveroistoka.'},
+  {img:'bura/02.jpg', alt:'', src:'', h:'Na refule', t:'Bura ne puše jednoliko, nego u udarima: nalet, pa skoro zatišje, pa još jači nalet. Svaki reful ovdje je jedan val crtica.'},
+  {img:'bura/03.jpg', alt:'', src:'', h:'Senj', t:'Najjača je ondje gdje se hladan zrak prelijeva preko planinskih prijevoja, kao iznad Senja. Udari mogu prijeći 200 km/h.'},
+  {img:'bura/04.jpg', alt:'', src:'', h:'Vedra i škura', t:'Vedra bura dolazi s čistim, oštrim nebom. Škura bura nosi oblake, kišu ili snijeg.'},
+  {img:'bura/05.jpg', alt:'', src:'', h:'Posolica', t:'Bura trga vrhove valova i nosi morsku prašinu daleko na kopno. Sol ostaje na kamenu, prozorima i lišću.'},
+  {img:'bura/06.jpg', alt:'', src:'', h:'Poslije bure', t:'Kad bura stane, zrak je bistar i vidi se daleko, do otoka i preko njih.'}
+];
+// PH: fotografija koju crtice sad slažu (null = obično polje), PH0 prethodna; PHT: [kad, smjer, usporavanje] fronte koja ih izmijeni
+let PH = null, PH0 = null, PHT = [0,0,.45], NIGHT = false;
+// Fotografiju svede na mrežu crtica: svjetlina daje debljinu, a rubovi smjer, kao potezi u bakrorezu.
+function photoField(img){
+  const k = 3, w = cols*k, h = rows*k, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', {willReadFrequently:true}), s = Math.max(w/img.naturalWidth, h/img.naturalHeight);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(img, (w-img.naturalWidth*s)/2, (h-img.naturalHeight*s)/2, img.naturalWidth*s, img.naturalHeight*s);
+  const d = x.getImageData(0,0,w,h).data, lum = new Float32Array(N);
+  for(let r=0;r<rows;r++) for(let q=0;q<cols;q++){ let e = 0;
+    for(let j=0;j<k;j++) for(let i=0;i<k;i++){ const o = ((r*k+j)*w+q*k+i)*4; e += .2126*d[o]+.7152*d[o+1]+.0722*d[o+2]; }
+    lum[r*cols+q] = e/(k*k*255); }
+  const so = Float32Array.from(lum).sort(), lo = so[Math.floor(N*.02)], hi = Math.max(lo+.05, so[Math.floor(N*.98)]);
+  for(let i=0;i<N;i++) lum[i] = Math.max(0, Math.min(1, (lum[i]-lo)/(hi-lo)));
+  // smjer rubova iz zaglađenog tenzora gradijenta
+  const L = (q,r) => lum[Math.max(0,Math.min(rows-1,r))*cols+Math.max(0,Math.min(cols-1,q))];
+  const xx = new Float32Array(N), xy = new Float32Array(N), yy = new Float32Array(N);
+  for(let r=0;r<rows;r++) for(let q=0;q<cols;q++){
+    const gx = L(q+1,r-1)+2*L(q+1,r)+L(q+1,r+1)-L(q-1,r-1)-2*L(q-1,r)-L(q-1,r+1);
+    const gy = L(q-1,r+1)+2*L(q,r+1)+L(q+1,r+1)-L(q-1,r-1)-2*L(q,r-1)-L(q+1,r-1), i = r*cols+q;
+    xx[i] = gx*gx; xy[i] = gx*gy; yy[i] = gy*gy; }
+  const ang = new Float32Array(N), edge = new Float32Array(N);
+  for(let r=0;r<rows;r++) for(let q=0;q<cols;q++){ let a = 0, b = 0, c = 0;
+    for(let j=-1;j<=1;j++) for(let i=-1;i<=1;i++){ const o = Math.max(0,Math.min(rows-1,r+j))*cols+Math.max(0,Math.min(cols-1,q+i)); a += xx[o]; b += xy[o]; c += yy[o]; }
+    const o = r*cols+q; ang[o] = .5*Math.atan2(2*b, a-c)+Math.PI/2; edge[o] = Math.sqrt((a-c)**2+4*b*b); }
+  const se = Float32Array.from(edge).sort(), top = Math.max(1e-4, se[Math.floor(N*.92)]);
+  for(let i=0;i<N;i++) edge[i] = Math.min(1, edge[i]/top);
+  return {lum, ang, edge, img};
 }
 
 // ---- simulacija: svaka crtica je vjetrokaz s inercijom
@@ -357,19 +511,27 @@ function step(T, dt){
   if(IN !== shownIN){ shownIN = IN; word = (word+1)%WORDS.length; ({ink, goal, ink2, goal2} = WORDS[word]); }
   { const f = Math.exp(-dt*5); MOUSE.vx *= f; MOUSE.vy *= f; MOUSE.v *= f; }
   const sub = Math.max(1, Math.ceil(dt*100)), h = dt/sub;
-  const first = AB, fc = Math.cos(FB[1]), fs = Math.sin(FB[1]);
+  const first = AB, fc = Math.cos(FB[1]), fs = Math.sin(FB[1]), pc = Math.cos(PHT[1]), ps = Math.sin(PHT[1]);
   const ca = Math.cos(first[0]), sa = Math.sin(first[0]), cb = Math.cos(first[1]), sb = Math.sin(first[1]);
   for(let i=0;i<N;i++){
     const x = (i%cols+.5)*unit, y = (Math.floor(i/cols)+.5)*unit, r = jit[i];
     // kad čelo lakšeg udara prođe, slova E se okrenu u glagoljično E
-    const flip = T-FB[0]-sweep(along(x,y,fc,fs),FB[2])-.1*r > 0, G = flip ? goal2[i] : goal[i];
+    const flip = T-FB[0]-sweep(along(x,y,fc,fs),FB[2])-.1*r > 0;
+    let G = flip ? goal2[i] : goal[i];
+    // fotografija se mijenja kad preko crtice prođe čelo udara
+    const ph = PH || PH0 ? (T-PHT[0]-sweep(along(x,y,pc,ps),PHT[2])-.12*r > 0 ? PH : PH0) : null;
     wind(x, y, T, on);
     const m = Math.hypot(WX,WY), to = Math.atan2(WY,WX);
     const o = T-OUT-sweep(along(x,y,cb,sb),.45);
     // debljina = snaga vjetra: od vlasi u zatišju do pune crtice u udaru; dok natpis stoji, polje oko njega je tiše
-    const hush = T>IN && o<0 ? .46 : 1;
+    const hush = T>IN && o<0 && !ph ? .46 : 1;
     let K = 9+230*Math.min(m,1.3)**2, L = 0, B = 0, w = .045+.075*n2(x*1.6-T*.12,y*2.2+60)+.64*tone((m-.28)/1.5)*hush;
-    if(flip ? ink2[i] : ink[i]){
+    if(ph){
+      // crtica u fotografiji: tamnije je deblje (noću svjetlije), a na rubovima se poravna s njima; vjetar je samo zaljulja
+      const v = NIGHT ? ph.lum[i] : 1-ph.lum[i], e = ph.edge[i];
+      w = .03+.62*Math.pow(v,1.5)+.14*tone((m-.4)/1.5);   // srednji tonovi prozračniji, kao bakrorez
+      G = ph.ang[i]; L = 70+300*e; K *= .3; B = 1;
+    } else if(flip ? ink2[i] : ink[i]){
       // crtice u slovima: prvi udar ih poravna i zadeblja, zadnji ih pusti nit po nit
       const a = T-IN-(RING && RING[0]===IN ? Math.hypot(x-RING[1],y-RING[2])/RS+.15 : sweep(along(x,y,ca,sa),.45))-.1*r;
       if(a>0 && o<.15+.8*n2(x*1.5+3,y*4)+.08*r){ L = 190; K *= .42; B = 1; w = .36+.34*rise((m-.3)/1.5); }
@@ -421,10 +583,12 @@ function start(){
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const W = cv.width = Math.max(1, Math.round(innerWidth*dpr));
     const H = cv.height = Math.max(1, Math.round(innerHeight*dpr));
-    const sets = [W/H > 1.3 ? ['VOLIM KAD','ZAPUŠE'] : ['VOLIM','KAD','ZAPUŠE'], ['REFUL'], ['BURA'], ['BURRRA']];
+    // na uskom ekranu (mobitel) natpis ide u više redaka da crtice budu što krupnije
+    const tall = W/H < .8, sets = tall ? [['VOLIM','KAD','ZA-','PUŠE'], ['REFUL'], ['BURA'], ['BUR','RRA']]
+      : [W/H > 1.3 ? ['VOLIM KAD','ZAPUŠE'] : ['VOLIM','KAD','ZAPUŠE'], ['REFUL'], ['BURA'], ['BURRRA']];
     const txts = sets.map(l => typeset(l)), txt = txts[0];
     // mreža je ista za sve natpise, pa razmak bira onaj kojem treba najviše mjesta
-    const P = Math.max(4, Math.floor(Math.min(...txts.map(t => Math.min(W*.86/t.w, H*.7/(t.h+3))))));   // malo veći rub gore i dolje, u skladu s lijevim i desnim
+    const P = Math.max(4, Math.floor(Math.min(...txts.map(t => Math.min(W*(tall ? .92 : .86)/t.w, H*(tall ? .76 : .7)/(t.h+3))))));   // malo veći rub gore i dolje, u skladu s lijevim i desnim
     const x0 = Math.floor((W-txt.w*P)/2), y0 = Math.floor((H-txt.h*P)/2);
     const ox = Math.ceil(x0/P), oy = Math.ceil(y0/P), X = x0-ox*P, Y = y0-oy*P;
     cols = Math.ceil((W-X)/P); rows = Math.ceil((H-Y)/P); N = cols*rows;
@@ -440,6 +604,7 @@ function start(){
       mark(t.pts, w.ink, w.goal, dx, dy); mark(typeset(l, true).pts, w.ink2, w.goal2, dx, dy); return w;
     });
     ({ink, goal, ink2, goal2} = WORDS[Math.max(0, word)]);
+    if(PH) PH = photoField(PH.img); PH0 = null;
     gl.viewport(0,0,W,H);
     gl.uniform2f(uR, W, H); gl.uniform1f(uP, P); gl.uniform2f(uM, cols, rows); gl.uniform2f(uO, X, Y);
   }
@@ -458,8 +623,11 @@ function start(){
     const h = location.hash.toLowerCase();
     dark = h==='#noc' || h==='#noć' ? 1 : h==='#dan' ? 0 : rise((2-sunAlt(new Date()))/8);
     document.documentElement.classList.toggle('night', dark > .5);
-    skyBtn.textContent = dark > .5 ? 'noć' : 'dan';
+    skyBtn.textContent = dark > .5 ? 'noć' : 'dan'; NIGHT = dark > .5;
     skyBtn.setAttribute('aria-label', dark > .5 ? 'Noć, prebaci na dan' : 'Dan, prebaci na noć');
+    document.querySelector('meta[name=theme-color]').content = dark > .5 ? '#04060f' : '#f3efe6';
+    const pick = h==='#noc' || h==='#noć' ? 'noc' : h==='#dan' ? 'dan' : '';
+    for(const b of document.querySelectorAll('[data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === pick);
   };
   sky(); night = dark;
   const draw = (t, full) => {
@@ -480,12 +648,14 @@ function start(){
   skyBtn.addEventListener('click', () => { location.hash = dark > .5 ? 'dan' : 'noc'; });
   const sndPaint = () => {
     sndBtn.textContent = sound ? 'zvuk' : 'bez zvuka'; sndBtn.setAttribute('aria-pressed', !sound);
+    for(const b of document.querySelectorAll('[data-snd]')) b.setAttribute('aria-pressed', (b.dataset.snd === '1') === sound);
   };
-  sndBtn.addEventListener('click', () => {
-    sound = !sound; sndPaint();
+  const setSound = on => {
+    sound = on; sndPaint();
     if(ac && src) src.out.gain.setTargetAtTime(sound ? 1 : 0, ac.currentTime, .1);
     if(ac && synth) synth.out.setTargetAtTime(sound && !track ? .55 : 0, ac.currentTime, .3);
-  });
+  };
+  sndBtn.addEventListener('click', () => setSound(!sound));
   sndPaint();
   setInterval(resky, 60000); addEventListener('hashchange', resky);
   if(run) requestAnimationFrame(frame); else draw(2.4, true);
@@ -496,7 +666,98 @@ function start(){
   for(const x of ['pointerdown','pointerup','keydown']) addEventListener(x, e => { if(!ac || ac.state !== 'running') wake(e); }, true);
   // svaki klik (i prvi, koji usput pusti zvuk) pošalje udar od mjesta klika
   const blow = (px, py) => { if(!run) return replay(); const [X, Y, S, d] = GRID; burst(simT, (px*d-X)/S, (py*d-Y)/S); };
-  cv.addEventListener('click', e => blow(e.clientX, e.clientY));
+  // na dodir: povlačenje prstom samo pomiče zrak, a tek kratak dodir pusti udar
+  let down = null;
+  cv.addEventListener('pointerdown', e => {
+    down = [e.clientX, e.clientY];
+    const [X, Y, S, d] = GRID; MOUSE.x = (e.clientX*d-X)/S; MOUSE.y = (e.clientY*d-Y)/S; MOUSE.v = MOUSE.vx = MOUSE.vy = 0; mt = performance.now();
+  });
+  cv.addEventListener('click', e => {
+    if(nav.classList.contains('open')) return openNav(false);
+    if(down && Math.hypot(e.clientX-down[0], e.clientY-down[1]) > 12) return;
+    blow(e.clientX, e.clientY);
+  });
+
+  // ---- glavni izbornik
+  const nav = document.getElementById('nav'), menuBtn = document.getElementById('menu'), pick = document.getElementById('pick');
+  const openNav = on => {
+    nav.classList.toggle('open', on); nav.inert = !on;
+    menuBtn.setAttribute('aria-expanded', on); menuBtn.textContent = on ? 'zatvori' : 'izbornik';
+    if(on) nav.querySelector('button').focus({preventScroll:true}); else if(nav.contains(document.activeElement)) menuBtn.focus();
+  };
+  menuBtn.addEventListener('click', () => openNav(!nav.classList.contains('open')));
+  addEventListener('keydown', e => { if(e.key === 'Escape' && nav.classList.contains('open')) openNav(false); });
+  for(const b of nav.querySelectorAll('[data-w]')) b.addEventListener('click', () => {
+    // sljedeći udar donese baš ovu riječ
+    openNav(false); if(!run) replay();
+    word = (+b.dataset.w-1+WORDS.length)%WORDS.length; shownIN = IN;
+    const [X, Y, S, d] = GRID; burst(simT, (innerWidth/2*d-X)/S, (innerHeight/2*d-Y)/S);
+  });
+  for(const b of nav.querySelectorAll('[data-sky]')) b.addEventListener('click', () => {
+    if(b.dataset.sky) location.hash = b.dataset.sky; else { history.replaceState(null, '', location.pathname+location.search); resky(); }
+  });
+  for(const b of nav.querySelectorAll('[data-snd]')) b.addEventListener('click', () => setSound(b.dataset.snd === '1'));
+  document.getElementById('file').addEventListener('click', () => pick.click());
+  pick.addEventListener('change', () => { openNav(false); load(pick.files[0]); pick.value = ''; });
+  // ---- O buri: vrtuljak fotografija. Svaku novu fotografiju donese udar bure,
+  // a jaki udari i sami okreću stranice dok ih nitko ne lista.
+  const bura = document.getElementById('bura'), bImg = bura.querySelector('img'), bPh = bura.querySelector('.ph');
+  const dots = bura.querySelector('.dots'), cache = {};
+  let cur = 0, isOpen = false, touched = -1e9, turned = -1e9, seen = simT;
+  SLIDES.forEach((sl, k) => { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', (k+1)+'. '+sl.h); b.onclick = () => go(k, k < cur ? -1 : 1, true); dots.appendChild(b); });
+  const image = k => cache[k] || (cache[k] = new Promise(ok => { const i = new Image(); i.decoding = 'async'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = SLIDES[k].img; }));
+  // udar koji donosi fotografiju: sprijeda ide kao bura (s desna, malo prema dolje), natrag obrnuto
+  const gust = (dir, g) => {
+    if(!g){ g = shape(simT+.05, 1.3); g[2] = .5; g[3] = 1.6; g[5] = .45; g[6] = dir > 0 ? R(2.7,3.0) : R(-.15,.15); g[7] = g[0]+3; g.mine = 1;
+      list.push(g); list.sort((a,b) => a[0]-b[0]); }
+    PH0 = PH; PHT = [g[0]+.2, g[6], g[5]]; turned = simT;
+  };
+  const paint = () => {
+    const sl = SLIDES[cur];
+    bura.querySelector('.i').textContent = String(cur+1).padStart(2,'0');
+    bura.querySelector('.c').textContent = String(SLIDES.length).padStart(2,'0');
+    bura.querySelector('h2').textContent = sl.h; bura.querySelector('.tx').textContent = sl.t; bura.querySelector('.src').textContent = sl.src ? 'Fotografija: '+sl.src : '';
+    [...dots.children].forEach((b, k) => b.setAttribute('aria-current', k === cur));
+  };
+  async function go(k, dir, byHand, g){
+    if(byHand) touched = simT;
+    cur = (k+SLIDES.length)%SLIDES.length; paint();
+    const want = cur, img = await image(cur);
+    if(want !== cur || !isOpen) return;
+    bImg.alt = SLIDES[cur].alt; bPh.classList.toggle('none', !img);
+    if(img) bImg.src = img.src; else bImg.removeAttribute('src');
+    let f = null; try{ f = img && photoField(img); }catch(e){ console.warn('Fotografiju ne mogu pročitati (otvori stranicu preko servera, ne kao datoteku).', e); }
+    gust(dir, g); PH = f;
+    image(cur+1);   // sljedeća neka čeka spremna
+  }
+  const openBura = on => {
+    isOpen = on; bura.classList.toggle('open', on); bura.inert = !on; document.body.classList.toggle('bura', on);
+    if(on){ if(!run) replay(); go(cur, 1, true); bura.querySelector('.nx').focus({preventScroll:true}); }
+    else { gust(1); PH = null; bura.classList.remove('big'); }
+  };
+  document.getElementById('toBura').addEventListener('click', () => { openNav(false); openBura(true); });
+  bura.querySelector('.pv').onclick = () => go(cur-1, -1, true);
+  bura.querySelector('.nx').onclick = () => go(cur+1, 1, true);
+  bura.querySelector('.x').onclick = () => openBura(false);
+  bPh.onclick = () => { const b = bura.classList.toggle('big'); bPh.setAttribute('aria-label', b ? 'Smanji fotografiju' : 'Povećaj fotografiju'); };
+  addEventListener('keydown', e => {
+    if(!isOpen || nav.classList.contains('open')) return;
+    if(e.key === 'ArrowRight') go(cur+1, 1, true); else if(e.key === 'ArrowLeft') go(cur-1, -1, true); else if(e.key === 'Escape') openBura(false);
+  });
+  // povlačenje prstom lijevo/desno po polju lista fotografije
+  cv.addEventListener('pointerup', e => {
+    if(!isOpen || !down) return; const dx = e.clientX-down[0], dy = e.clientY-down[1];
+    if(Math.abs(dx) > 60 && Math.abs(dx) > 1.5*Math.abs(dy)) go(cur+(dx < 0 ? 1 : -1), dx < 0 ? 1 : -1, true);
+  });
+  // jaki udar sam okrene stranicu, ako je fotografija stajala barem 9 s i nitko nije listao 15 s
+  setInterval(() => {
+    const t = simT;
+    if(isOpen && !bura.classList.contains('big') && t-touched > 15 && t-turned > 9){
+      const g = list.find(g => !g.mine && g[0] > seen && g[0] <= t && g[1] >= 1.3);
+      if(g){ g.mine = 1; go(cur+1, 1, false, g); }
+    }
+    seen = t;
+  }, 100);
   let mt = 0;
   addEventListener('pointermove', e => {
     const [X, Y, S, d] = GRID, x = (e.clientX*d-X)/S, y = (e.clientY*d-Y)/S, now = performance.now(), dt = Math.max(.008, (now-mt)/1000);
