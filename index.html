@@ -64,7 +64,7 @@ h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:ins
 <button id="snd" class="pill" type="button" aria-pressed="false" aria-label="Isključi zvuk"></button>
 <nav id="nav" aria-label="Glavna navigacija">
   <a href="#o-buri">O buri</a>
-  <a class="wind sway" href="shop.html">Bura shop</a>
+  <a href="shop.html">Bura shop</a>
 </nav>
 <main id="story">
   <div class="gap"></div>
@@ -296,6 +296,8 @@ function play(l, t, n = ac && ac.currentTime){
   set(synth.howl, .5*Math.pow(Math.max(0,v-.45),2)*slow(6), .4);   // zavijanje tek kao dašak
 }
 function audio(){
+  // iPhone inače utiša Web Audio kad je prekidač za zvono na tihom; ovako svira kao glazba
+  if(navigator.audioSession) try{ navigator.audioSession.type = 'playback'; }catch(e){}
   if(!ac){ ac = new (window.AudioContext||window.webkitAudioContext)(); makeSynth(); }
   return ac.resume();
 }
@@ -359,7 +361,7 @@ B:['|---\\','|   |','|   /','|---\\','|   |','|   |','|---/'],
 '-':['   ','   ','   ','---','   ','   ','   '],
 'Ⰵ':['/---\\','|   |','    |',' ---|','    |','|   |','\\---/'],
 ' ':['  ','  ','  ','  ','  ','  ','  ']};
-const TURN = {'|':Math.PI/2, '-':0, '/':-Math.PI/4, '\\':Math.PI/4, '(':1.28, ')':-1.28}, GAP = 1, LINE = 11;
+const TURN = {'|':Math.PI/2, '-':0, '/':-Math.PI/4, '\\':Math.PI/4, '(':1.28, ')':-1.28}, GAP = 1, LINE = 10;   // gušći prored, a kvačica na Š i dalje ima red zraka do retka iznad
 function typeset(lines, glag){
   const pts = [], wide = l => [...l].reduce((x,ch) => x+ABC[ch][0].length+GAP, -GAP), w = Math.max(...lines.map(wide));
   lines.forEach((l, n) => { let x = Math.round((w-wide(l))/2);    // svaki redak na sredinu
@@ -524,7 +526,11 @@ function step(T, dt){
         }
       }
     }
-    if(hold > 0){ L = 15+175*hold; K *= 1-.58*hold; B = hold; w += (.46+.3*rise((m-.3)/1.5)-w)*hold; }
+    if(hold > 0){
+      // debljina crtica u slovima stalno se mijenja: kroz natpis zdesna nalijevo putuju pruge debljih i tanjih crtica
+      const tw = .16+.62*rise(n2(x*1.15+T*.85, y*1.5-T*.3+40)*1.7-.35)+.16*rise((m-.3)/1.5);
+      L = 15+175*hold; K *= 1-.58*hold; B = hold; w += (tw-w)*hold;
+    }
     const buzz = 0;   // bez titranja
     const S = L ? 0 : STAND;   // vjetar je savije, a čim popusti, vrati se u okomito
     const D = 2*Math.sqrt(2*(K+L+S))*(.7-.36*rise((m-.3)/1));
@@ -650,6 +656,7 @@ function start(){
     sndBtn.setAttribute('aria-pressed', !sound); sndBtn.setAttribute('aria-label', sound ? 'Isključi zvuk' : 'Uključi zvuk');
   };
   sndBtn.addEventListener('click', () => {
+    if(sound && !wasOn) return;   // prvi dodir samo pusti zvuk koji preglednik dotad nije dopuštao
     sound = !sound; sndPaint();
     if(ac && src) src.out.gain.setTargetAtTime(sound ? 1 : 0, ac.currentTime, .1);
     if(ac && synth) synth.out.setTargetAtTime(sound && !track ? .55 : 0, ac.currentTime, .3);
@@ -662,9 +669,11 @@ function start(){
     lastW = innerWidth; lastH = innerHeight;
     const t = simT; layout(); settle(); if(run) simT = t; else draw(2.4, true); });
   // Pozadinski zvuk kreće čim ga preglednik dopusti: odmah, ili na prvi dodir, klik ili tipku.
+  let wasOn = false;   // je li zvuk već svirao prije ovog dodira
   const wake = () => audio().catch(() => {});
   audio().catch(() => {});
-  for(const x of ['pointerdown','pointerup','keydown']) addEventListener(x, e => { if(!ac || ac.state !== 'running') wake(e); }, true);
+  // Safari zvuk pušta tek na dovršen dodir (touchend/click), ne na pointerdown
+  for(const x of ['pointerdown','pointerup','touchend','click','keydown']) addEventListener(x, e => { wasOn = !!ac && ac.state === 'running'; if(!wasOn) wake(e); }, true);
   // svaki klik (i prvi, koji usput pusti zvuk) pošalje udar od mjesta klika
   const blow = (px, py) => { if(!run) return replay(); const [X, Y, S, d] = GRID; burst(simT, (px*d-X)/S, (py*d-Y)/S); };
   // na dodir: povlačenje prstom samo pomiče zrak, a tek kratak dodir pusti udar
